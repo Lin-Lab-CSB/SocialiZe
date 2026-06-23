@@ -1,0 +1,378 @@
+<script lang="ts">
+    import Papa from "papaparse";
+    import { onDestroy, onMount } from "svelte";
+    import { dotProperties } from "$lib/stores/dotTestStore";
+    import { writable, type Writable } from "svelte/store";
+    import { isPathReset } from "$lib/stores/dotState";
+    import StimulusShape from "$lib/components/Stimulus/StimulusShape.svelte";
+
+    export let baseDotRadius: number = 5; // Base value for dot radius
+    export let fps: number = 25;
+
+    type DataPoint = {
+        x: number;
+        y: number;
+        frame: number;
+    };
+
+    type TrailPoint = {
+        x: number;
+        y: number;
+        opacity: number;
+    };
+
+    let subscriber: (() => void) | undefined;
+
+    let rawdata: DataPoint[] = []; // Store the original data
+    let data: DataPoint[] = []; // Store the scaled data
+    let flippedData: DataPoint[] = [];
+    let originalData: DataPoint[] = [];
+    let trail: TrailPoint[] = [];
+    let svgSize: number;
+    let svgCenter: number;
+    let currentIndex: number = 0;
+    let dotElement: SVGCircleElement;
+    let dotElementFlipped: SVGCircleElement;
+    let animationInterval: number | NodeJS.Timeout | undefined;
+    const text: Writable<string> = writable("");
+    let previousPosition: { x: number; y: number } | null = null;
+    let currentPosition: { x: number; y: number } = { x: 0, y: 0 };
+    let rotation: number = 0;
+
+    const videoResolution = { width: 1920, height: 1200 };
+
+    let dotRadius: number;
+
+    let divWidth: number = 400;
+    let pathData: string = "";
+
+    let frameskip: number = Math.round($dotProperties.path.jumpFactor * fps);
+
+    $: {frameskip = Math.round($dotProperties.path.jumpFactor * fps);}
+
+    /**
+     * This reactive statement updates the SVG size, center, dot radius, and scales the data points
+     * based on the arenaRadius and divWidth variables.
+     */
+    $: {
+        svgSize = $dotProperties.test.arenaRadius * divWidth;
+        svgCenter = svgSize / 2;
+        dotRadius = baseDotRadius * ($dotProperties.test.arenaRadius / 0.5); // Scale dotRadius based on arenaRadius
+        scaleData(); // Scale the data points when arenaRadius changes
+
+        // Flip the data
+        flipData();
+    }
+
+    /**
+     * Resets the trail and pathData variables if the dotProperties.test.history is falsy.
+     */
+     $: if (!$dotProperties.test.history) {
+        trail = [];
+        pathData = "";
+    }
+
+    /**
+     * Resets the animation if isPathReset is true.
+     */
+     $: if ($isPathReset) {
+        console.log("Resetting the path!");
+        reloadFile();
+        isPathReset.set(false);
+    }
+
+    /**
+     * Scales the data points based on the video resolution and SVG size.
+     * This is done so that the data points can be plotted on the SVG.
+     * 
+     * @returns void
+     */
+    function scaleData(): void {
+        data = rawdata.map((d) => {
+            let scaledX = (d.x / videoResolution.width) * svgSize;
+            let scaledY = (d.y / videoResolution.height) * svgSize;
+            return {
+                x: svgCenter + scaledX - svgSize / 2,
+                y: svgCenter + scaledY - svgSize / 2,
+                frame: d.frame,
+            };
+        });
+
+        // Store the original scaled data
+        originalData = data;
+    }
+
+
+    /**
+     * Flips the data points based on the SVG size.
+     * This is done so that the flipped data points can be plotted on the SVG.
+     *
+     * @returns void
+     */
+    function flipData(): void {
+
+        // Make a copy of the data and flip the x and y values
+        let dataCopy: DataPoint[] = data.slice();
+
+        flippedData = dataCopy.map((d) => {
+            let flippedX = svgSize - d.x;
+            let flippedY = svgSize - d.y;
+            return {
+                x: flippedX,
+                y: flippedY,
+                frame: d.frame,
+            };
+        });
+    }
+
+
+    /**
+     * Loads a file and parses it as CSV data.
+     * If the text is empty, it fetches the file from the server using the specified URL.
+     * Once the file is loaded and parsed, it stores the original data, scales the data, removes any data points with missing or zero x or y values, and starts the animation if there is data available.
+     * @throws {Error} If there is an error loading or parsing the CSV file.
+     * @returns void
+     */
+    async function loadFile(): Promise<void> {
+        try {
+            if ($text === "") {
+                const response = await fetch(
+                    `http://localhost:8000/trajectories/${$dotProperties.trajectory_filename}`,
+                );
+                $text = await response.text();
+            }
+            Papa.parse<DataPoint>($text, {
+                header: true,
+                dynamicTyping: true,
+                complete: (result) => {
+                    // Store the original data
+                    rawdata = result.data.map((d) => ({
+                        x: d.x || 0,
+                        y: d.y || 0,
+                        frame: d.frame,
+                    }));
+
+                    // Initial scaling of data
+                    scaleData();
+
+                    // Initial flipping of data
+                    flipData();
+
+                    // Remove any data points with missing/0 x or y values
+                    data = data.filter((d) => d.x !== 0 && d.y !== 0);
+
+                    if (data.length > 0) {
+                        currentPosition = { x: data[0].x, y: data[0].y };
+                        previousPosition = { x: data[0].x, y: data[0].y };
+                        animationInterval = setInterval(animateDot, 1000*$dotProperties.path.jumpFactor); // Start animation
+                    }
+                },
+            });
+        } catch (error) {
+            console.error("Error loading or parsing CSV:", error);
+        }
+    }
+
+    
+    /**
+     * Reloads the file and starts the path again from the beginning.
+     * @returns void
+     */
+     function reloadFile(): void {
+        clearInterval(animationInterval); // Clear the animation interval
+        currentIndex = 0; // Reset the current index
+        trail = []; // Reset the trail
+        pathData = ""; // Reset the path data
+
+        // Set data to the original scaled data
+        data = originalData;
+
+        if (data.length > 0) {
+            currentPosition = { x: data[0].x, y: data[0].y };
+            previousPosition = { x: data[0].x, y: data[0].y };
+            rotation = 0;
+            animationInterval = setInterval(animateDot, 1000*$dotProperties.path.jumpFactor); // Start animation
+        }
+    }
+
+
+    /**
+     * Updates the trail and dot position based on the current data point.
+     * @param {DataPoint} currentData - The current data point.
+     * @returns {void}
+     */
+    function updateTrail(
+        currentData: DataPoint,
+        dotElement: SVGCircleElement,
+        syncToStorage: boolean = true,
+    ): void {
+        if ($dotProperties.test.history) {
+            // If x or y is 0, don't update the trail
+            if (currentData.x === 0 || currentData.y === 0) {
+                return;
+            }
+
+            // Only update the trail if history is true
+            // Add new point to the trail
+            trail.unshift({ x: currentData.x, y: currentData.y, opacity: 1 });
+
+            // Update path data for SVG path
+            pathData = trail.reduce((acc, point, index) => {
+                let command = index === 0 ? "M" : "L";
+                return `${acc} ${command} ${point.x} ${point.y}`;
+            }, "");
+        }
+
+        // Send a message to sync the dot position
+        if (syncToStorage) {
+            const fileDotSyncData = {
+                x: currentData.x / svgSize,
+                y: currentData.y / svgSize,
+                angle: $dotProperties.angle,
+                radius: $dotProperties.radius / svgSize,
+                width: $dotProperties.width / svgSize,
+                height: $dotProperties.height / svgSize,
+                opacity: $dotProperties.opacity,
+                colour: $dotProperties.colour,
+                pathRadius: $dotProperties.path.radius,
+                rotation: rotation,
+                shape: $dotProperties.shape,
+            };
+
+            const storedData = localStorage.getItem("fileDotSyncData");
+
+            if (storedData) {
+                const parsedData = JSON.parse(storedData);
+                localStorage.setItem(
+                    "fileDotSyncData",
+                    JSON.stringify({ ...parsedData, ...fileDotSyncData }),
+                );
+            } else {
+                localStorage.setItem(
+                    "fileDotSyncData",
+                    JSON.stringify(fileDotSyncData),
+                );
+            }
+        }
+    }
+
+
+    /**
+     * Animates the dot based on the current index and data.
+     * One full pass through the data takes data.length / frameskip * jumpFactor = data.length/fps seconds
+     * 
+     * @returns void
+     */
+    function animateDot(): void {
+        if (currentIndex >= data.length) {
+            // clearInterval(animationInterval);
+            console.log("Looping animation");
+            currentIndex = 0; // Loop back to start of data (without resetting log)
+        }
+
+        
+        let currentData = data[currentIndex];
+        let currentFlippedData = flippedData[currentIndex];
+
+        if (previousPosition && $dotProperties.shape === "stick") {
+            const dx = currentData.x - previousPosition.x;
+            const dy = currentData.y - previousPosition.y;
+            if ((dx !== 0 || dy !== 0)) {
+                // Add π/2 offset to account for stick's default vertical orientation
+                rotation = Math.atan2(dy, dx) + Math.PI / 2;
+            }
+        }
+        previousPosition = { x: currentData.x, y: currentData.y };
+        currentPosition = { x: currentData.x, y: currentData.y };
+        updateTrail(currentFlippedData, dotElementFlipped, false);
+        updateTrail(currentData, dotElement, true);
+        currentIndex += frameskip;
+        console.log("Current index: ", currentIndex);
+    }
+
+
+    onMount(async () => {
+        $dotProperties.trajectory_filename = "";
+        // Wait for filename to be set. Once it is, load the file using loadFile().
+        subscriber = dotProperties.subscribe((dp) => {
+            if (dp.trajectory_filename !== "") {
+                // Reset the animation
+                clearInterval(animationInterval);
+                loadFile();
+            } else {
+                // Reset the animation
+                clearInterval(animationInterval);
+                // Reset the data
+                rawdata = [];
+                data = [];
+                trail = [];
+                pathData = "";
+                currentIndex = 0;
+                $text = "";
+
+            }
+        });
+    });
+
+    onDestroy(() => {
+        console.log("Destroying DotPreview component");
+        subscriber?.();
+        clearInterval(animationInterval);
+    });
+</script>
+
+{#if data.length > 0}
+    <div
+        class="flex w-full h-full items-center justify-center {$$props.class}"
+        bind:clientWidth={divWidth}
+    >
+        <svg width={svgSize} height={svgSize}>
+            <circle
+                cx={svgCenter}
+                cy={svgCenter}
+                fill="white"
+                stroke="white"
+                stroke-width="2"
+                r={svgSize / 2 - svgSize / 50}
+            />
+            {#each trail as point}
+                <circle
+                    cx={point.x}
+                    cy={point.y}
+                    r={dotRadius / 2}
+                    fill="red"
+                    opacity={point.opacity}
+                />
+            {/each}
+            {#if $dotProperties.test.history}
+                <path
+                    d={pathData}
+                    fill="none"
+                    stroke={$dotProperties.colour}
+                    stroke-width={dotRadius / 4}
+                    opacity="0.5"
+                />
+            {/if}
+            <!-- DOT -->
+            <StimulusShape
+                shape={$dotProperties.shape}
+                radius={$dotProperties.radius}
+                width={$dotProperties.width}
+                height={$dotProperties.height}
+                fill={$dotProperties.colour}
+                opacity={$dotProperties.opacity}
+                positionX={currentPosition.x}
+                positionY={currentPosition.y}
+                rotation={rotation}
+            />
+            <!-- FLIPPED DOT -->
+            <!-- <circle
+                bind:this={dotElementFlipped}
+                cx={flippedData[0].x}
+                cy={flippedData[0].y}
+                r={$dotProperties.radius}
+                fill={$dotProperties.colour}
+            /> -->
+        </svg>
+    </div>
+{/if}

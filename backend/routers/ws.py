@@ -1,0 +1,377 @@
+import asyncio
+import os
+from datetime import datetime
+from typing import Optional
+
+import cv2
+import numpy as np
+from fastapi import APIRouter, WebSocket, Depends
+from FrameLogger import AsyncFrameLogger
+from cam_sources.CameraSource import CameraSource, DummyCameraSource
+
+# Import for backward compatibility; typically you'd initialize from config or endpoint parameter
+# from PySpinCameraSource import PySpinCameraSource
+# from PySpinManager import PySpinManager
+
+router = APIRouter()
+
+# Global variables
+is_recording = False
+video_writer = None
+video_folder_path = "C:\\Users\\LinAdmin\\Documents\\Christine\\Videos\\"
+frame_rate = 20  # Frame rate
+high_res_frame_size = (1920, 1200)  # High-resolution frame size
+start_time = None  # Start time of recording
+duration = 0  # Duration of the recording
+connection_active = False  # Flag to indicate WebSocket connection status
+video_save_path = ""  # Path to save the video and CSV
+
+# Global camera source (initialized by caller or via config)
+camera_source: Optional[CameraSource] = None
+
+# Lock to synchronize camera swaps and reads to avoid races
+camera_lock: asyncio.Lock = asyncio.Lock()
+
+async def async_set_camera_source(source: Optional[CameraSource]):
+    """Asynchronously set the camera source while safely releasing the previous one.
+
+    This acquires a lock so the streaming loop won't be reading from the source
+    while it is being swapped or released.
+    """
+    global camera_source
+    async with camera_lock:
+        prev = camera_source
+        camera_source = source
+        if source is not None:
+            print(f"Camera source set to: {type(source).__name__}")
+        else:
+            print("Camera source set to: None")
+
+    # Release previous camera outside of lock via thread to avoid blocking the event loop
+    if prev is not None:
+        try:
+            await asyncio.to_thread(prev.release)
+        except Exception as e:
+            print(f"Error while releasing previous camera source: {e}")
+
+# Backwards-compatible synchronous wrapper (keeps existing callers working)
+def set_camera_source(source: CameraSource):
+    asyncio.create_task(async_set_camera_source(source))
+
+
+
+def get_camera_source():
+    """
+    Get the camera source, or None if it does not exist.
+    """
+    global camera_source
+    return camera_source
+
+
+async def get_camera_feed():
+    """
+    Async generator that yields frames from the configured camera source.
+    Uses a lock to safely swap camera sources and runs blocking reads in a thread.
+    """
+    print("in get_camera_feed")
+
+    def resize_and_letterbox(img, target_w, target_h, color=(0, 0, 0)):
+        """Resize img to fit into (target_w, target_h) keeping aspect ratio and pad with color.
+
+        Returns an image exactly target_w x target_h.
+        """
+        # Protect against unexpected shapes
+        if img is None:
+            return np.zeros((target_h, target_w, 3), dtype=np.uint8)
+        if img.size == 0:
+            return cv2.resize(img, (target_w, target_h))
+
+        h, w = img.shape[:2]
+        if w == 0 or h == 0:
+            return cv2.resize(img, (target_w, target_h))
+
+        scale = min(target_w / w, target_h / h)
+        new_w = max(1, int(w * scale))
+        new_h = max(1, int(h * scale))
+        resized = cv2.resize(img, (new_w, new_h))
+
+        pad_w = target_w - new_w
+        pad_h = target_h - new_h
+        top = pad_h // 2
+        bottom = pad_h - top
+        left = pad_w // 2
+        right = pad_w - left
+
+        if len(img.shape) == 3 and img.shape[2] == 3:
+            return cv2.copyMakeBorder(resized, top, bottom, left, right, cv2.BORDER_CONSTANT, value=color)
+        else:
+            # grayscale
+            return cv2.copyMakeBorder(resized, top, bottom, left, right, cv2.BORDER_CONSTANT, value=color[0])
+
+    try:
+        while True:
+            # Acquire a snapshot of the current camera source safely
+            async with camera_lock:
+                src = camera_source
+                if src is None:
+                    # If not configured, use a dummy source locally without changing global variable
+                    src = DummyCameraSource(width=1920, height=1200, fps=20)
+
+            # Run the blocking read in a thread
+            try:
+                ret, frame = await asyncio.to_thread(src.read)
+            except Exception as e:
+                print(f"Error during camera read: {e}")
+                await asyncio.sleep(0.01)
+                continue
+
+            if not ret:
+                # Failed frame, skip
+                await asyncio.sleep(0)
+                continue
+
+            # Produce a high-resolution frame for recording while preserving aspect ratio
+            target_high_w, target_high_h = high_res_frame_size
+            high_res_frame = resize_and_letterbox(frame, target_high_w, target_high_h)
+
+            # Produce a preview frame for WebSocket transmission; keep aspect ratio and pad to fixed preview size
+            preview_w, preview_h = 960, 600
+            resized_frame = resize_and_letterbox(frame, preview_w, preview_h)
+
+            yield high_res_frame, resized_frame
+
+            await asyncio.sleep(0)
+    except Exception as e:
+        print(f"An error occurred in get_camera_feed: {e}")
+
+async def get_logger():
+    # Instantiate the AsyncFrameLogger
+    logger = AsyncFrameLogger(db_path='frame_log.db', batch_size=500)
+    # Ensure the database is set up
+    await logger._setup_db()
+    return logger
+
+# NOTE: if camera runs at <20 fps, the recording will not be at the correct fps
+@router.websocket("/camera-feed")
+async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = Depends(get_logger)):
+    global is_recording, video_writer, start_time, duration, connection_active, video_save_path
+
+    await websocket.accept()
+    camera_feed = get_camera_feed()
+    connection_active = True
+    # Per-connection synchronization primitives / counters (don't share across connections)
+    writer_ready = asyncio.Event()
+    frame_count = 0
+
+    # Tasks will be assigned below; declare here so inner functions can reference them
+    sender_task = None
+    receiver_task = None
+
+    async def send_camera_feed():
+        global is_recording, video_writer, start_time, duration, connection_active, video_save_path
+        nonlocal frame_count, sender_task, receiver_task
+        # frame_count is tracked per-connection and reset on each start
+
+        try:
+            # camera_feed is now an async generator
+            async for high_res_frame, resized_frame in camera_feed:
+
+                if is_recording:
+                    print(f"frame rate: {frame_rate},  duration: {duration},  frame count: {frame_count}")
+                    if frame_count < frame_rate * duration:
+                        # Capture the timestamp when the frame is processed
+                        timestamp = datetime.now()
+                        # Asynchronously log the frame with the captured timestamp
+                        await logger.log_frame(frame_count, timestamp)
+
+                        await writer_ready.wait()
+                        # write in a thread to avoid blocking if OpenCV is slow
+                        try:
+                            await asyncio.to_thread(video_writer.write, high_res_frame)
+                        except Exception as e:
+                            print(f"Error writing video frame: {e}")
+                        frame_count += 1
+                    else:
+                        # Reached duration limit — perform centralized stop/cleanup
+                        await stop_recording_and_export()
+
+                # Convert frame to JPEG for WebSocket transmission
+                try:
+                    ret, jpeg_frame = cv2.imencode('.jpg', resized_frame)
+                    if ret:
+                        await websocket.send_bytes(jpeg_frame.tobytes())
+                except Exception as e:
+                    # If websocket has been closed by client, stop the loop and cancel the receiver
+                    print(f"Error encoding/sending frame over websocket: {e}")
+                    try:
+                        # Cancel receive loop if running
+                        if receiver_task is not None and not receiver_task.done():
+                            receiver_task.cancel()
+                    except Exception:
+                        pass
+
+                    # Ensure recording stops and logs are flushed
+                    try:
+                        await logger.flush()
+                    except Exception:
+                        pass
+                    try:
+                        await stop_recording_and_export()
+                    except Exception as e2:
+                        print(f"Error during cleanup after websocket send failure: {e2}")
+
+                    # Break out of send loop
+                    break
+
+                await asyncio.sleep(0)
+        except asyncio.CancelledError:
+            print("Error - Connection closed (sender)...")
+            await logger.flush()
+            try:
+                await stop_recording_and_export()
+            except Exception as e:
+                print(f"Error during cleanup after cancel: {e}")
+        except Exception as e:
+            # Catch-all to ensure unexpected exceptions stop the connection cleanly
+            print(f"Unexpected error in send loop: {e}")
+            try:
+                if receiver_task is not None and not receiver_task.done():
+                    receiver_task.cancel()
+            except Exception:
+                pass
+            try:
+                await logger.flush()
+            except Exception:
+                pass
+            try:
+                await stop_recording_and_export()
+            except Exception as e2:
+                print(f"Error during cleanup after unexpected send error: {e2}")
+
+
+    async def receive_messages():
+        global is_recording, video_writer, start_time, duration, connection_active, video_save_path
+        nonlocal frame_count, sender_task, receiver_task
+        try:
+            while True:
+                message = await websocket.receive_json()
+                print(message)
+                command = message.get("command", "")
+                if command == "start" and not is_recording:
+                    duration = int(message.get("duration", 0))
+                    start_time = datetime.now()
+                    destination = message.get("destination", video_folder_path)
+
+                    # Determine the save path for the video
+                    video_save_path, filename = setup_video_recording(destination, message)
+                    full_video_path = os.path.join(video_save_path, filename)
+
+                    video_writer = cv2.VideoWriter(full_video_path, cv2.VideoWriter_fourcc(*'mp4v'), frame_rate, high_res_frame_size)
+                    writer_ready.set()
+                    # reset per-recording frame counter
+                    frame_count = 0
+                    is_recording = True
+                    print("Recording started")
+
+                elif command == "stop" and is_recording:
+                    print("Stop command received")
+                    await stop_recording_and_export()
+                else:
+                    print("Skipping command. Invalid.")
+        except asyncio.CancelledError:
+            print("WebSocket closed (receiver).")
+            # Make sure sender quits too
+            try:
+                if sender_task is not None and not sender_task.done():
+                    sender_task.cancel()
+            except Exception:
+                pass
+            try:
+                await stop_recording_and_export()
+            except Exception as e:
+                print(f"Error during cleanup after receiver cancel: {e}")
+        except Exception as e:
+            # Handle WebSocketDisconnect and other errors cleanly
+            print(f"Receive loop exception: {e}")
+            try:
+                if sender_task is not None and not sender_task.done():
+                    sender_task.cancel()
+            except Exception:
+                pass
+            try:
+                await stop_recording_and_export()
+            except Exception as e2:
+                print(f"Error during cleanup after receive exception: {e2}")
+            return
+
+    async def stop_recording_and_export():
+        """Safely stop recording: clear flags, release writer, flush and export logs."""
+        global is_recording, video_writer, video_save_path
+        # If nothing to do, return
+        if not is_recording and (video_writer is None):
+            return
+
+        is_recording = False
+
+        # Release video writer if present
+        try:
+            if video_writer is not None:
+                try:
+                    video_writer.release()
+                except Exception as e:
+                    print(f"Error releasing VideoWriter: {e}")
+                video_writer = None
+        finally:
+            try:
+                writer_ready.clear()
+            except Exception:
+                pass
+
+        print("Recording stopped and writer released")
+
+        # Flush and export logs if a save path exists
+        try:
+            await logger.flush()
+            if video_save_path:
+                csv_filename = f"frame_log_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+                csv_path = os.path.join(video_save_path, csv_filename)
+                await logger.export_to_csv(csv_path)
+                await logger.clear_database()
+                print(f"Exported logs to {csv_path}")
+        except Exception as e:
+            print(f"Error exporting/clearing logs: {e}")
+
+    # Start receiver first so it exists before sender begins sending
+    receiver_task = asyncio.create_task(receive_messages())
+    sender_task = asyncio.create_task(send_camera_feed())
+
+    try:
+        await asyncio.gather(sender_task, receiver_task, return_exceptions=True)
+    finally:
+        # Ensure cleanup on exit
+        try:
+            await stop_recording_and_export()
+        except Exception as e:
+            print(f"Error during final cleanup: {e}")
+        await logger.flush()
+        # Release camera source
+        # try:
+        #     if camera_source is not None:
+        #         camera_source.release()
+        #         print("Camera source released")
+        # except Exception as e:
+        #     print(f"Error releasing camera source: {e}")
+
+def setup_video_recording(destination, message):
+    documents_folder = os.path.join(os.path.expanduser('~'), 'Documents')
+    dest_folder = os.path.normpath(os.path.join(documents_folder, destination))
+
+    if not os.path.exists(dest_folder):
+        os.makedirs(dest_folder)
+
+    trial_number = len([name for name in os.listdir(dest_folder) if os.path.isfile(os.path.join(dest_folder, name))])
+    video_file_name = message.get("filename", f"RENAME_recording_{trial_number + 1}.mp4")
+    if not video_file_name.endswith(".mp4"):
+        video_file_name += ".mp4"
+
+    return dest_folder, video_file_name

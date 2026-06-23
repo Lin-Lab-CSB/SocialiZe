@@ -1,0 +1,76 @@
+<script lang="ts">
+    import { unitProperties } from "$lib/stores/unitStore";
+    
+    function applyConversionFactor() {
+        const mmPerPx = parseFloat(($unitProperties.mm / $unitProperties.px).toPrecision(4));
+        unitProperties.update(u => ({ ...u, mmPerPx: mmPerPx }));
+    }
+
+    // Popout-related
+    let popoutWindow: Window | null = null;
+    // ASHLEY: Calculated as 85/(0.1617 (mmPerPx))
+    let popoutW = 525.8, popoutH = 525.8
+
+
+    function openConversionPopoutWindow() {
+        // Open the popout window
+        popoutWindow = window.open(
+            `/popout/ruler`,
+            "popout",
+            `width=${popoutW},height=${popoutH}`
+        );
+
+        if (!popoutWindow) {
+            console.error("Failed to open popout window");
+            return;
+        }
+
+        // Set the popout window to be on top of the main window
+        popoutWindow.focus();    
+    }
+
+</script>
+
+<div class="flex w-full rounded-xl items-center {$$props.class}">
+    <!-- Title -->
+    <div class="flex flex-row items-center w-full mb-2">
+        <!-- Settings -->
+        <div class="flex flex-col justify-center w-full pr-2">
+            <div>
+                <label for="mm" class="font-semibold">Millimetres:</label>
+                <input id="mm" type="number" min="0.01" max="100" bind:value={$unitProperties.mm} class="input" />
+            </div>
+        </div>
+        <div class="flex flex-col justify-center w-full pr-2">
+            <div>
+                <label for="px" class="font-semibold">Pixels:</label>
+                <input id="px" type="number" min="0.01" max="100" bind:value={$unitProperties.px} class="input" />
+            </div>
+        </div>
+        <div class="flex flex-col justify-center w-full pr-2">
+            <div>
+                <label for="mmperpx" class="font-semibold">mm per px (4 s.f.):</label>
+                <label id= "mmperpx" for="radius" class="font-bold">
+                    {parseFloat(($unitProperties.mm / $unitProperties.px).toPrecision(4))}
+                </label>
+                <!-- <input id="radius" type="number" min="0.01" max="100" on:change={updateProperties} bind:value={$unitProperties.mmPerPx} class="input" /> -->
+            </div>
+        </div>                
+    </div>
+</div>
+
+<!-- Buttons -->
+    <div class="flex flex-col px-4 pb-2 justify-center w-full">
+        <button
+            type="button"
+            class="btn bg-primary-500 w-full mt-2"
+            on:click={() => {applyConversionFactor()}}
+            >Apply Conversion Factor</button
+        >
+        <button
+            type="button"
+            class="btn outline w-full mt-2 w-full"
+            on:click={() => {openConversionPopoutWindow()}}
+            >Open 100px Ruler Popout</button
+        >
+    </div>
