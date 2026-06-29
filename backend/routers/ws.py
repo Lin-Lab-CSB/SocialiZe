@@ -1,13 +1,14 @@
 import asyncio
 import os
 from datetime import datetime
-from typing import Optional
+from typing import Any, Dict, Optional
 
 import cv2
 import numpy as np
 from fastapi import APIRouter, WebSocket, Depends
 from FrameLogger import AsyncFrameLogger
 from cam_sources.CameraSource import CameraSource, DummyCameraSource
+from tracking import DEFAULT_TRACKER_PRESETS, TRACKER_ALGORITHMS, TrackingSession, create_tracker
 
 # Import for backward compatibility; typically you'd initialize from config or endpoint parameter
 # from PySpinCameraSource import PySpinCameraSource
@@ -28,6 +29,14 @@ video_save_path = ""  # Path to save the video and CSV
 
 # Global camera source (initialized by caller or via config)
 camera_source: Optional[CameraSource] = None
+
+# Global tracker defaults. These can be updated through API.
+tracking_config: Dict[str, Any] = {
+    "enabled": True,
+    "algorithm": "will",
+    "parameter_set": "set2_balanced",
+    "params": {},
+}
 
 # Lock to synchronize camera swaps and reads to avoid races
 camera_lock: asyncio.Lock = asyncio.Lock()
@@ -66,6 +75,40 @@ def get_camera_source():
     """
     global camera_source
     return camera_source
+
+
+def set_tracking_config(config_update: Dict[str, Any]) -> Dict[str, Any]:
+    """Update default tracking config used when recording starts."""
+    global tracking_config
+
+    if "enabled" in config_update:
+        tracking_config["enabled"] = bool(config_update["enabled"])
+
+    if "algorithm" in config_update and config_update["algorithm"] is not None:
+        algorithm = str(config_update["algorithm"]).lower()
+        if algorithm not in TRACKER_ALGORITHMS:
+            raise ValueError(f"Unknown tracker algorithm '{algorithm}'")
+        tracking_config["algorithm"] = algorithm
+
+    if "parameter_set" in config_update and config_update["parameter_set"] is not None:
+        parameter_set = str(config_update["parameter_set"])
+        algo = str(tracking_config["algorithm"])
+        if parameter_set not in DEFAULT_TRACKER_PRESETS[algo]:
+            raise ValueError(
+                f"Unknown parameter_set '{parameter_set}' for algorithm '{algo}'"
+            )
+        tracking_config["parameter_set"] = parameter_set
+
+    if "params" in config_update and config_update["params"] is not None:
+        if not isinstance(config_update["params"], dict):
+            raise ValueError("tracking params must be an object")
+        tracking_config["params"] = config_update["params"]
+
+    return dict(tracking_config)
+
+
+def get_tracking_config() -> Dict[str, Any]:
+    return dict(tracking_config)
 
 
 async def get_camera_feed():
@@ -162,6 +205,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     # Per-connection synchronization primitives / counters (don't share across connections)
     writer_ready = asyncio.Event()
     frame_count = 0
+    tracking_session: Optional[TrackingSession] = None
+    tracking_csv_stem: str = ""
 
     # Tasks will be assigned below; declare here so inner functions can reference them
     sender_task = None
@@ -169,7 +214,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
 
     async def send_camera_feed():
         global is_recording, video_writer, start_time, duration, connection_active, video_save_path
-        nonlocal frame_count, sender_task, receiver_task
+        nonlocal frame_count, sender_task, receiver_task, tracking_session
         # frame_count is tracked per-connection and reset on each start
 
         try:
@@ -190,6 +235,17 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                             await asyncio.to_thread(video_writer.write, high_res_frame)
                         except Exception as e:
                             print(f"Error writing video frame: {e}")
+
+                        if tracking_session is not None:
+                            try:
+                                tracking_session.process(
+                                    frame=high_res_frame,
+                                    frame_idx=frame_count,
+                                    time_s=frame_count / frame_rate,
+                                )
+                            except Exception as track_err:
+                                print(f"Tracking error: {track_err}")
+
                         frame_count += 1
                     else:
                         # Reached duration limit — perform centralized stop/cleanup
@@ -251,7 +307,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
 
     async def receive_messages():
         global is_recording, video_writer, start_time, duration, connection_active, video_save_path
-        nonlocal frame_count, sender_task, receiver_task
+        nonlocal frame_count, sender_task, receiver_task, tracking_session, tracking_csv_stem
         try:
             while True:
                 message = await websocket.receive_json()
@@ -265,8 +321,39 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                     # Determine the save path for the video
                     video_save_path, filename = setup_video_recording(destination, message)
                     full_video_path = os.path.join(video_save_path, filename)
+                    tracking_csv_stem = filename.replace(".mp4", "")
 
                     video_writer = cv2.VideoWriter(full_video_path, cv2.VideoWriter_fourcc(*'mp4v'), frame_rate, high_res_frame_size)
+
+                    use_tracking = bool(message.get("tracking_enabled", tracking_config["enabled"]))
+                    tracking_session = None
+                    if use_tracking:
+                        algorithm = str(message.get("tracker_algorithm", tracking_config["algorithm"]))
+                        parameter_set = str(message.get("tracker_parameter_set", tracking_config["parameter_set"]))
+
+                        merged_params: Dict[str, Any] = {}
+                        default_params = tracking_config.get("params", {})
+                        if isinstance(default_params, dict):
+                            merged_params.update(default_params)
+                        per_run_params = message.get("tracker_params", {})
+                        if isinstance(per_run_params, dict):
+                            merged_params.update(per_run_params)
+
+                        try:
+                            tracker = create_tracker(
+                                algorithm=algorithm,
+                                parameter_set=parameter_set,
+                                overrides=merged_params,
+                            )
+                            tracking_session = TrackingSession(
+                                tracker=tracker,
+                                algorithm=algorithm,
+                                parameter_set=parameter_set,
+                            )
+                            print(f"Tracking enabled: algorithm={algorithm}, parameter_set={parameter_set}")
+                        except Exception as e:
+                            print(f"Failed to initialize tracker; tracking disabled for this run: {e}")
+
                     writer_ready.set()
                     # reset per-recording frame counter
                     frame_count = 0
@@ -307,6 +394,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     async def stop_recording_and_export():
         """Safely stop recording: clear flags, release writer, flush and export logs."""
         global is_recording, video_writer, video_save_path
+        nonlocal tracking_session, tracking_csv_stem
         # If nothing to do, return
         if not is_recording and (video_writer is None):
             return
@@ -338,8 +426,19 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                 await logger.export_to_csv(csv_path)
                 await logger.clear_database()
                 print(f"Exported logs to {csv_path}")
+
+                if tracking_session is not None:
+                    tracking_csv = os.path.join(
+                        video_save_path,
+                        f"{tracking_csv_stem}_{tracking_session.algorithm}_{tracking_session.parameter_set}_tracking.csv",
+                    )
+                    await asyncio.to_thread(tracking_session.export_csv, tracking_csv)
+                    print(f"Exported tracking to {tracking_csv}")
         except Exception as e:
             print(f"Error exporting/clearing logs: {e}")
+        finally:
+            tracking_session = None
+            tracking_csv_stem = ""
 
     # Start receiver first so it exists before sender begins sending
     receiver_task = asyncio.create_task(receive_messages())

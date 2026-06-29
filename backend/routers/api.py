@@ -4,7 +4,7 @@ import mimetypes
 import os
 import shutil
 import tempfile
-from typing import Dict, List
+from typing import Any, Dict, List, Optional
 from routers import ws
 
 import matplotlib.pyplot as plt
@@ -29,6 +29,13 @@ class LogData(BaseModel):
 
 class CamSource(BaseModel):
     device: str
+
+
+class TrackingConfigRequest(BaseModel):
+    enabled: Optional[bool] = None
+    algorithm: Optional[str] = None
+    parameter_set: Optional[str] = None
+    params: Optional[Dict[str, Any]] = None
 
 
 ######################## General endpoints ########################
@@ -152,6 +159,43 @@ async def close_camera_source():
         print(f"Error closing camera source: {e}")
         msg = "Closure Failed"
     return {"message": msg}
+
+
+@router.get(
+        "/tracking/options",
+        name="Tracking Options",
+        response_description="Available tracking algorithms and presets.",
+)
+async def tracking_options():
+    from tracking import DEFAULT_TRACKER_PRESETS, TRACKER_ALGORITHMS
+
+    return {
+        "algorithms": sorted(list(TRACKER_ALGORITHMS.keys())),
+        "presets": DEFAULT_TRACKER_PRESETS,
+    }
+
+
+@router.get(
+        "/tracking/config",
+        name="Get Tracking Config",
+        response_description="Current default tracking configuration.",
+)
+async def get_tracking_config():
+    return ws.get_tracking_config()
+
+
+@router.post(
+        "/tracking/config",
+        name="Set Tracking Config",
+        response_description="Updated default tracking configuration.",
+)
+async def set_tracking_config(config: TrackingConfigRequest):
+    try:
+        updated = ws.set_tracking_config(config.model_dump(exclude_none=True))
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+    return {"success": True, "config": updated}
 
 ######################## Other endpoints ########################
 

@@ -25,6 +25,9 @@
     let recordingDuration: number = 0;
     let adaptationDuration: number = 0;
     let stimulusDelay: number = 0;
+    let trackingEnabled: boolean = true;
+    let trackerAlgorithm: "will" | "pauline" = "will";
+    let trackerParameterSet: "set1_sensitive" | "set2_balanced" | "set3_strict" = "set2_balanced";
 
     let isStartButtonDisabled = true;
 
@@ -115,6 +118,8 @@
     }
 
     function startRecording(): void {
+        syncTrackingConfig();
+
         // Send the "START_REC" message to the popout window
         if ($popoutWindow) {
             $popoutWindow.postMessage({
@@ -125,6 +130,22 @@
             
             // $isPathReset = true;
         }
+    }
+
+    function syncTrackingConfig(): void {
+        fetch("http://localhost:8000/api/tracking/config", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                enabled: trackingEnabled,
+                algorithm: trackerAlgorithm,
+                parameter_set: trackerParameterSet,
+            }),
+        }).catch((error) => {
+            console.error("Failed to sync tracking config:", error);
+        });
     }
 
     function openStimulusWindow(): void {
@@ -368,6 +389,31 @@
                 class="input"
                 bind:value={description}
             />
+        </div>
+
+        <div class="flex flex-col my-2">
+            <label for="trackingEnabled">Tracking:</label>
+            <select id="trackingEnabled" class="select" bind:value={trackingEnabled}>
+                <option value={true}>Enabled</option>
+                <option value={false}>Disabled</option>
+            </select>
+        </div>
+
+        <div class="flex flex-col my-2">
+            <label for="trackerAlgorithm">Tracking Algorithm:</label>
+            <select id="trackerAlgorithm" class="select" bind:value={trackerAlgorithm}>
+                <option value="will">Will</option>
+                <option value="pauline">Pauline</option>
+            </select>
+        </div>
+
+        <div class="flex flex-col my-2">
+            <label for="trackerParameterSet">Tracker Preset:</label>
+            <select id="trackerParameterSet" class="select" bind:value={trackerParameterSet}>
+                <option value="set1_sensitive">set1_sensitive</option>
+                <option value="set2_balanced">set2_balanced</option>
+                <option value="set3_strict">set3_strict</option>
+            </select>
         </div>
     </div>
 
