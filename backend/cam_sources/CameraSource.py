@@ -6,6 +6,7 @@ allowing the rest of the application (e.g., WebSocket streaming) to be
 agnostic to whether frames come from PySpin, OpenCV, a file, a network stream, etc.
 """
 
+from __future__ import annotations
 from abc import ABC, abstractmethod
 import numpy as np
 from typing import Tuple, Optional
