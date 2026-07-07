@@ -7,6 +7,7 @@ from typing import Dict, List
 import numpy as np
 
 from .base import TrackerBase
+from .models import TrackingResult
 
 
 @dataclass
@@ -16,15 +17,16 @@ class TrackingSession:
     parameter_set: str
     rows: List[Dict] = field(default_factory=list)
 
-    def process(self, frame: np.ndarray, frame_idx: int, time_s: float) -> None:
+    def process(self, frame: np.ndarray, frame_idx: int, time_s: float) -> TrackingResult | None:
         result = self.tracker.process_frame(frame=frame, frame_idx=frame_idx, time_s=time_s)
         if result is None:
-            return
+            return None
 
         row = result.to_dict()
         row["algorithm"] = self.algorithm
         row["parameter_set"] = self.parameter_set
         self.rows.append(row)
+        return result
 
     def export_csv(self, csv_path: str) -> None:
         if not self.rows:

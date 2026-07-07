@@ -1,3 +1,4 @@
+import asyncio
 import io
 import json
 import mimetypes
@@ -12,6 +13,8 @@ from fastapi import APIRouter, File, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from camera_config import get_default_camera_source, get_cv_cam_sources, create_camera_source
+import cv2
+from tracking import TrackingSession, create_tracker
 
 router = APIRouter()
 
@@ -33,6 +36,13 @@ class CamSource(BaseModel):
 
 class TrackingConfigRequest(BaseModel):
     enabled: Optional[bool] = None
+    algorithm: Optional[str] = None
+    parameter_set: Optional[str] = None
+    params: Optional[Dict[str, Any]] = None
+
+
+class OfflineTrackingRequest(BaseModel):
+    video_filename: str
     algorithm: Optional[str] = None
     parameter_set: Optional[str] = None
     params: Optional[Dict[str, Any]] = None
@@ -196,6 +206,79 @@ async def set_tracking_config(config: TrackingConfigRequest):
         return {"success": False, "error": str(e)}
 
     return {"success": True, "config": updated}
+
+
+def _run_offline_tracking(request: OfflineTrackingRequest) -> Dict[str, Any]:
+    source_path = os.path.join("uploads", request.video_filename)
+    if not os.path.exists(source_path):
+        raise ValueError(f"Video file not found: {request.video_filename}")
+
+    current_config = ws.get_tracking_config()
+    algorithm = str(request.algorithm or current_config.get("algorithm", "will")).lower()
+    parameter_set = str(request.parameter_set or current_config.get("parameter_set", "set2_balanced"))
+
+    merged_params: Dict[str, Any] = {}
+    default_params = current_config.get("params", {})
+    if isinstance(default_params, dict):
+        merged_params.update(default_params)
+    if isinstance(request.params, dict):
+        merged_params.update(request.params)
+
+    tracker = create_tracker(
+        algorithm=algorithm,
+        parameter_set=parameter_set,
+        overrides=merged_params,
+    )
+
+    capture = cv2.VideoCapture(source_path)
+    if not capture.isOpened():
+        raise ValueError(f"Unable to open video file: {request.video_filename}")
+
+    try:
+        fps = capture.get(cv2.CAP_PROP_FPS) or 20.0
+        session = TrackingSession(tracker=tracker, algorithm=algorithm, parameter_set=parameter_set)
+        frame_idx = 0
+
+        while True:
+            ret, frame = capture.read()
+            if not ret:
+                break
+
+            session.process(frame=frame, frame_idx=frame_idx, time_s=frame_idx / fps)
+            frame_idx += 1
+
+        os.makedirs("trajectories", exist_ok=True)
+        stem = os.path.splitext(os.path.basename(request.video_filename))[0]
+        output_filename = f"{stem}_{algorithm}_{parameter_set}_tracking.csv"
+        output_path = os.path.join("trajectories", output_filename)
+        session.export_csv(output_path)
+
+        return {
+            "success": True,
+            "input_video": request.video_filename,
+            "output_filename": output_filename,
+            "output_path": f"/trajectories/{output_filename}",
+            "processed_frames": frame_idx,
+            "tracked_rows": len(session.rows),
+            "algorithm": algorithm,
+            "parameter_set": parameter_set,
+        }
+    finally:
+        capture.release()
+
+
+@router.post(
+    "/tracking/offline",
+    name="Offline Tracking",
+    response_description="Track an uploaded video and export a CSV without live recording.",
+)
+async def offline_tracking(request: OfflineTrackingRequest):
+    try:
+        result = await asyncio.to_thread(_run_offline_tracking, request)
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+    return result
 
 ######################## Other endpoints ########################
 

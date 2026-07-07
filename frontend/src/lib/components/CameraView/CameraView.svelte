@@ -4,9 +4,13 @@
     import { popoutWindow } from "$lib/stores/popoutStore";
     import { dotProperties } from "$lib/stores/dotTestStore";
     import {camChoice} from "$lib/stores/cameraStore";
+    import { positionData } from "$lib/stores/loggingStore";
 
     let videoStreamUrl: string = "";
     let ws: WebSocket;
+    let trackingVisible = false;
+    let frameWidth = 1920;
+    let frameHeight = 1200;
 
     /**
      * Establishes a WebSocket connection and sets up event listeners.
@@ -51,7 +55,23 @@
      * @param {string} data - The message data received from the WebSocket.
      */
     function handleOtherMessage(data: string) {
-        console.log("Received message:", data);
+        try {
+            const payload = JSON.parse(data);
+            if (payload.type === "tracking") {
+                frameWidth = payload.frame_width ?? frameWidth;
+                frameHeight = payload.frame_height ?? frameHeight;
+                $positionData = {
+                    x: payload.x,
+                    y: payload.y,
+                    angle: 0,
+                    timestamp: payload.time_s,
+                };
+                trackingVisible = Number.isFinite(payload.x) && Number.isFinite(payload.y);
+                return;
+            }
+        } catch {
+            console.log("Received message:", data);
+        }
     }
 
     /**
@@ -63,6 +83,8 @@
         if (videoStreamUrl) {
             URL.revokeObjectURL(videoStreamUrl);
         }
+        trackingVisible = false;
+        $positionData = { x: 0, y: 0, angle: 0, timestamp: 0 };
     }
 
     /**
@@ -97,6 +119,7 @@
             console.log("Sending 'stop' message");
             ws.send(JSON.stringify({ command: "stop" }));
         }
+        trackingVisible = false;
     }
 
     /**
@@ -286,19 +309,13 @@
 </script>
 
 <div class="w-full h-auto flex items-center justify-center {$$props.class}">
-    <img src={videoStreamUrl} alt="Live Video Feed" />
+    <div class="relative w-full max-w-5xl">
+        <img src={videoStreamUrl} alt="Live Video Feed" class="block w-full h-auto" />
+        {#if trackingVisible}
+            <div
+                class="pointer-events-none absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-red-500 shadow-lg"
+                style={`left: ${(Math.max(0, Math.min(1, $positionData.x / frameWidth))) * 100}%; top: ${(Math.max(0, Math.min(1, $positionData.y / frameHeight))) * 100}%;`}
+            />
+        {/if}
+    </div>
 </div>
-
-<style>
-    .video-container {
-        width: 100%;
-        height: auto;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    img {
-        max-width: 100%;
-        height: auto;
-    }
-</style>

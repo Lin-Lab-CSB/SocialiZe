@@ -238,11 +238,22 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
 
                         if tracking_session is not None:
                             try:
-                                tracking_session.process(
+                                tracking_result = tracking_session.process(
                                     frame=high_res_frame,
                                     frame_idx=frame_count,
                                     time_s=frame_count / frame_rate,
                                 )
+                                if tracking_result is not None and np.isfinite(tracking_result.x) and np.isfinite(tracking_result.y):
+                                    await websocket.send_json({
+                                        "type": "tracking",
+                                        "frame": tracking_result.frame,
+                                        "time_s": tracking_result.time_s,
+                                        "x": tracking_result.x,
+                                        "y": tracking_result.y,
+                                        "area": tracking_result.area,
+                                        "frame_width": high_res_frame.shape[1],
+                                        "frame_height": high_res_frame.shape[0],
+                                    })
                             except Exception as track_err:
                                 print(f"Tracking error: {track_err}")
 

@@ -28,6 +28,7 @@
     let trackingEnabled: boolean = true;
     let trackerAlgorithm: "will" | "pauline" = "will";
     let trackerParameterSet: "set1_sensitive" | "set2_balanced" | "set3_strict" = "set2_balanced";
+    let trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
 
     let isStartButtonDisabled = true;
 
@@ -125,11 +126,107 @@
             $popoutWindow.postMessage({
                 type: "START_REC",
                 duration: recordingDuration,
-                filename: $recordingName
+                filename: $recordingName,
+                tracker_algorithm: trackerAlgorithm,
+                tracker_parameter_set: trackerParameterSet,
+                tracker_params: buildTrackerParams(),
             });
             
             // $isPathReset = true;
         }
+    }
+
+    function getTrackerPresetDefaults(
+        algorithm: "will" | "pauline",
+        preset: "set1_sensitive" | "set2_balanced" | "set3_strict",
+    ) {
+        if (algorithm === "pauline") {
+            switch (preset) {
+                case "set1_sensitive":
+                    return {
+                        mog2History: 1000,
+                        mog2Threshold: 4,
+                        minArea: 10,
+                        maxArea: 10000,
+                        maxJump: 300,
+                        detectShadows: true,
+                    };
+                case "set3_strict":
+                    return {
+                        mog2History: 1000,
+                        mog2Threshold: 12,
+                        minArea: 10,
+                        maxArea: 10000,
+                        maxJump: 300,
+                        detectShadows: true,
+                    };
+                default:
+                    return {
+                        mog2History: 1000,
+                        mog2Threshold: 8,
+                        minArea: 10,
+                        maxArea: 10000,
+                        maxJump: 300,
+                        detectShadows: true,
+                    };
+            }
+        }
+
+        switch (preset) {
+            case "set1_sensitive":
+                return {
+                    thresholdValue: 16,
+                    minArea: 10,
+                    maxArea: 10000,
+                    maxJump: 500,
+                    holdFrames: 20,
+                    numBgFrames: 300,
+                    kernelSize: 3,
+                };
+            case "set3_strict":
+                return {
+                    thresholdValue: 24,
+                    minArea: 10,
+                    maxArea: 10000,
+                    maxJump: 500,
+                    holdFrames: 20,
+                    numBgFrames: 300,
+                    kernelSize: 3,
+                };
+            default:
+                return {
+                    thresholdValue: 20,
+                    minArea: 10,
+                    maxArea: 10000,
+                    maxJump: 500,
+                    holdFrames: 20,
+                    numBgFrames: 300,
+                    kernelSize: 3,
+                };
+        }
+    }
+
+    function buildTrackerParams(): Record<string, number | boolean> {
+        if (trackerAlgorithm === "pauline") {
+            return {
+                MOG2_HISTORY: trackerParams.mog2History,
+                MOG2_THRESHOLD: trackerParams.mog2Threshold,
+                MIN_AREA: trackerParams.minArea,
+                MAX_AREA: trackerParams.maxArea,
+                MAX_JUMP: trackerParams.maxJump,
+                DETECT_SHADOWS: trackerParams.detectShadows,
+            };
+        }
+
+        return {
+            THRESHOLD_VALUE: trackerParams.thresholdValue,
+            MIN_AREA: trackerParams.minArea,
+            MAX_AREA: trackerParams.maxArea,
+            MAX_JUMP: trackerParams.maxJump,
+            HOLD_FRAMES: trackerParams.holdFrames,
+            NUM_BG_FRAMES: trackerParams.numBgFrames,
+            KERNEL_SIZE: trackerParams.kernelSize,
+        };
     }
 
     function syncTrackingConfig(): void {
@@ -142,11 +239,14 @@
                 enabled: trackingEnabled,
                 algorithm: trackerAlgorithm,
                 parameter_set: trackerParameterSet,
+                params: buildTrackerParams(),
             }),
         }).catch((error) => {
             console.error("Failed to sync tracking config:", error);
         });
     }
+
+    $: trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
 
     function openStimulusWindow(): void {
         // Change the URL based on the window type
@@ -415,6 +515,75 @@
                 <option value="set3_strict">set3_strict</option>
             </select>
         </div>
+
+        {#if trackerAlgorithm === "will"}
+            <div class="mt-2 rounded-lg border border-base-300 p-3">
+                <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide">Will parameters</h3>
+                <div class="grid grid-cols-1 gap-2">
+                    <label class="flex flex-col text-sm">
+                        Threshold value
+                        <input class="input input-sm" type="number" bind:value={trackerParams.thresholdValue} min="0" />
+                    </label>
+                    <label class="flex flex-col text-sm">
+                        Min area
+                        <input class="input input-sm" type="number" bind:value={trackerParams.minArea} min="0" />
+                    </label>
+                    <label class="flex flex-col text-sm">
+                        Max area
+                        <input class="input input-sm" type="number" bind:value={trackerParams.maxArea} min="0" />
+                    </label>
+                    <label class="flex flex-col text-sm">
+                        Max jump
+                        <input class="input input-sm" type="number" bind:value={trackerParams.maxJump} min="0" />
+                    </label>
+                    <label class="flex flex-col text-sm">
+                        Hold frames
+                        <input class="input input-sm" type="number" bind:value={trackerParams.holdFrames} min="0" />
+                    </label>
+                    <label class="flex flex-col text-sm">
+                        Background frames
+                        <input class="input input-sm" type="number" bind:value={trackerParams.numBgFrames} min="1" />
+                    </label>
+                    <label class="flex flex-col text-sm">
+                        Kernel size
+                        <input class="input input-sm" type="number" bind:value={trackerParams.kernelSize} min="1" />
+                    </label>
+                </div>
+            </div>
+        {:else}
+            <div class="mt-2 rounded-lg border border-base-300 p-3">
+                <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide">Pauline parameters</h3>
+                <div class="grid grid-cols-1 gap-2">
+                    <label class="flex flex-col text-sm">
+                        MOG2 history
+                        <input class="input input-sm" type="number" bind:value={trackerParams.mog2History} min="1" />
+                    </label>
+                    <label class="flex flex-col text-sm">
+                        MOG2 threshold
+                        <input class="input input-sm" type="number" bind:value={trackerParams.mog2Threshold} min="0" />
+                    </label>
+                    <label class="flex flex-col text-sm">
+                        Min area
+                        <input class="input input-sm" type="number" bind:value={trackerParams.minArea} min="0" />
+                    </label>
+                    <label class="flex flex-col text-sm">
+                        Max area
+                        <input class="input input-sm" type="number" bind:value={trackerParams.maxArea} min="0" />
+                    </label>
+                    <label class="flex flex-col text-sm">
+                        Max jump
+                        <input class="input input-sm" type="number" bind:value={trackerParams.maxJump} min="0" />
+                    </label>
+                    <label class="flex flex-col text-sm">
+                        Detect shadows
+                        <select class="select select-sm" bind:value={trackerParams.detectShadows}>
+                            <option value={true}>Enabled</option>
+                            <option value={false}>Disabled</option>
+                        </select>
+                    </label>
+                </div>
+            </div>
+        {/if}
     </div>
 
     <!-- Buttons -->
