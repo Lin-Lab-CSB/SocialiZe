@@ -16,16 +16,8 @@ from tracking import DEFAULT_TRACKER_PRESETS, TRACKER_ALGORITHMS, TrackingSessio
 
 router = APIRouter()
 
-# Global variables
-is_recording = False
-video_writer = None
-video_folder_path = "C:\\Users\\LinAdmin\\Documents\\Christine\\Videos\\"
 frame_rate = 20  # Frame rate
 high_res_frame_size = (1920, 1200)  # High-resolution frame size
-start_time = None  # Start time of recording
-duration = 0  # Duration of the recording
-connection_active = False  # Flag to indicate WebSocket connection status
-video_save_path = ""  # Path to save the video and CSV
 
 # Global camera source (initialized by caller or via config)
 camera_source: Optional[CameraSource] = None
@@ -194,17 +186,24 @@ async def get_logger():
     await logger._setup_db()
     return logger
 
+
+def get_default_recording_destination() -> str:
+    """Return the default recording path relative to the user's Documents folder."""
+    return os.path.join("socialiZe", "recordings")
+
 # NOTE: if camera runs at <20 fps, the recording will not be at the correct fps
 @router.websocket("/camera-feed")
 async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = Depends(get_logger)):
-    global is_recording, video_writer, start_time, duration, connection_active, video_save_path
-
     await websocket.accept()
     camera_feed = get_camera_feed()
-    connection_active = True
     # Per-connection synchronization primitives / counters (don't share across connections)
     writer_ready = asyncio.Event()
     frame_count = 0
+    is_recording = False
+    video_writer: Optional[cv2.VideoWriter] = None
+    start_time: Optional[datetime] = None
+    duration = 0
+    video_save_path = ""
     tracking_session: Optional[TrackingSession] = None
     tracking_csv_stem: str = ""
 
@@ -213,8 +212,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     receiver_task = None
 
     async def send_camera_feed():
-        global is_recording, video_writer, start_time, duration, connection_active, video_save_path
         nonlocal frame_count, sender_task, receiver_task, tracking_session
+        nonlocal is_recording, video_writer, start_time, duration, video_save_path
         # frame_count is tracked per-connection and reset on each start
 
         try:
@@ -231,10 +230,11 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
 
                         await writer_ready.wait()
                         # write in a thread to avoid blocking if OpenCV is slow
-                        try:
-                            await asyncio.to_thread(video_writer.write, high_res_frame)
-                        except Exception as e:
-                            print(f"Error writing video frame: {e}")
+                        if video_writer is not None:
+                            try:
+                                await asyncio.to_thread(video_writer.write, high_res_frame)
+                            except Exception as e:
+                                print(f"Error writing video frame: {e}")
 
                         if tracking_session is not None:
                             try:
@@ -317,8 +317,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
 
 
     async def receive_messages():
-        global is_recording, video_writer, start_time, duration, connection_active, video_save_path
         nonlocal frame_count, sender_task, receiver_task, tracking_session, tracking_csv_stem
+        nonlocal is_recording, video_writer, start_time, duration, video_save_path
         try:
             while True:
                 message = await websocket.receive_json()
@@ -327,7 +327,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                 if command == "start" and not is_recording:
                     duration = int(message.get("duration", 0))
                     start_time = datetime.now()
-                    destination = message.get("destination", video_folder_path)
+                    destination = message.get("destination", get_default_recording_destination())
 
                     # Determine the save path for the video
                     video_save_path, filename = setup_video_recording(destination, message)
@@ -404,13 +404,14 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
 
     async def stop_recording_and_export():
         """Safely stop recording: clear flags, release writer, flush and export logs."""
-        global is_recording, video_writer, video_save_path
+        nonlocal is_recording, video_writer, video_save_path, start_time
         nonlocal tracking_session, tracking_csv_stem
         # If nothing to do, return
         if not is_recording and (video_writer is None):
             return
 
         is_recording = False
+        start_time = None
 
         # Release video writer if present
         try:
@@ -474,7 +475,24 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
 
 def setup_video_recording(destination, message):
     documents_folder = os.path.join(os.path.expanduser('~'), 'Documents')
-    dest_folder = os.path.normpath(os.path.join(documents_folder, destination))
+    default_dest = os.path.join(documents_folder, get_default_recording_destination())
+
+    # Accept absolute paths, '~' paths, or paths relative to Documents.
+    destination_str = str(destination or "").strip()
+    if destination_str:
+        expanded = os.path.expanduser(destination_str)
+        if os.path.splitext(os.path.basename(expanded))[1].lower() == ".mp4":
+            expanded = os.path.dirname(expanded)
+
+        if os.path.isabs(expanded):
+            dest_folder = os.path.normpath(expanded)
+        else:
+            dest_folder = os.path.normpath(os.path.join(documents_folder, expanded))
+    else:
+        dest_folder = default_dest
+
+    if not dest_folder:
+        dest_folder = default_dest
 
     if not os.path.exists(dest_folder):
         os.makedirs(dest_folder)

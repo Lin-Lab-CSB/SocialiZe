@@ -193,7 +193,7 @@
         link.href = "../src/app.postcss";
         document.head.appendChild(link);
 
-        window.addEventListener("message", (event) => {
+        const messageHandler = (event: MessageEvent) => {
             console.log(event.data.type);
             if (event.data.type === "INIT1") {
                 // Set the preview type to "file"
@@ -229,7 +229,9 @@
                 console.log(`Recording started for ${duration} seconds`);
                 startRecording();
             }
-        });
+        };
+
+        window.addEventListener("message", messageHandler);
 
         // Send a message that the popout window has been opened
         window.opener.postMessage(
@@ -238,6 +240,10 @@
             },
             "*",
         );
+
+        return () => {
+            window.removeEventListener("message", messageHandler);
+        };
     });
 </script>
 

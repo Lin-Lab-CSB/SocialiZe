@@ -29,9 +29,6 @@ class TrackingSession:
         return result
 
     def export_csv(self, csv_path: str) -> None:
-        if not self.rows:
-            return
-
         fieldnames = [
             "frame",
             "time_s",

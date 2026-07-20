@@ -122,63 +122,6 @@
         trackingVisible = false;
     }
 
-    /**
-     * Handles the upload of a file.
-     * 
-     * @param file - The file to be uploaded, either as a string or a Blob.
-     * @returns A Promise that resolves to an object containing the filename, filesize, and number of lines in the uploaded file.
-     */
-    export const handleFileUpload = async (file: string | Blob): Promise<{
-        filename: string;
-        filesize: number;
-        numLines: number;
-    }> => {
-
-        const response = await fetch("http://localhost:8000/api/cam_status", {
-            method: "POST"
-        });
-
-        if (response.ok) {
-            console.log("Camera ");
-
-            // Use the response to get the file path.
-            const r = await response.json();
-
-            // Get the file path
-            const filepath = `http://localhost:8000${r.filepath}`;
-
-            // Get the raw name
-            const rawName = r.raw_filename;
-
-            // Get the file size
-            const filesize = r.filesize;
-
-            // Get the number of lines in the CSV file.
-            const numLines = r.num_lines;
-
-            // Set dotProperties.test.file to the raw filename.
-            dotProperties.update((n) => {
-                n.test.filename = rawName;
-                return n;
-            });
-
-            return {
-                filename: rawName,
-                filesize: filesize,
-                numLines: numLines,
-            }
-        } else {
-            console.error("File upload failed");
-        }
-
-        return {
-            filename: "",
-            filesize: 0,
-            numLines: 0,
-        };
-
-    };
-
     // onMount(() => {
     //     // Wait for backend camera readiness before opening websocket
     //     (async () => {

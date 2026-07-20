@@ -16,7 +16,7 @@
     let remainingTimeCaption: string = "Inactive";
 
     onMount(() => {
-        window.addEventListener('message', (event) => {
+        const messageHandler = (event: MessageEvent) => {
             if (event.data.type === "SYNC_DUR") {
                 console.log(event.data);
 
@@ -50,7 +50,13 @@
             } else if (event.data.type === "DOT_SIZE") {
                 $dotSize = event.data.size
             }
-        })
+        }
+
+        window.addEventListener('message', messageHandler)
+
+        return () => {
+            window.removeEventListener('message', messageHandler)
+        }
     })
 </script>
 

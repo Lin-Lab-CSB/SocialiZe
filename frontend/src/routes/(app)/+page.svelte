@@ -21,6 +21,7 @@
     import { dotProperties } from "$lib/stores/dotTestStore";
     import FileUpload from "$lib/components/FileUpload/FileUpload.svelte";
     import ManualDotPreview from "$lib/components/DotPreview/ManualDotPreview.svelte";
+    import { handleFileUpload as uploadInputFile } from "$lib/utils/handleInputUpload";
 
 
     let stimulusType: string = "dot";
@@ -103,25 +104,15 @@
      * in the uploadedCoordinates store.
      */
     const handleFileUpload = async (file: string | Blob) => {
-        const formData = new FormData();
-        formData.append("file", file);
-
-        const response = await fetch("http://localhost:8000/api/upload", {
-            method: "POST",
-            body: formData,
-        });
-
-        if (response.ok) {
+        const data = await uploadInputFile(file);
+        if (data.filename) {
             console.log("File uploaded successfully");
 
-            // Use the response to get the file path.
-            const data = await response.json();
-
             // Get the file path
-            const filepath = `http://localhost:8000${data.filepath}`;
+            const filepath = data.filepath;
 
             // Get the raw name
-            const rawName = data.raw_filename;
+            const rawName = data.filename;
 
             // Set dotProperties.test.file to the raw filename.
             $dotProperties.trajectory_filename = rawName;
@@ -130,7 +121,7 @@
             const filesize = data.filesize;
 
             // Get the number of lines in the CSV file.
-            const numLines = data.num_lines;
+            const numLines = data.numLines;
 
             // Set the file upload store.
             $fileUpload = [

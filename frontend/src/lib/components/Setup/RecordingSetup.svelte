@@ -304,7 +304,7 @@
 
     onMount(() => {
         // Add handler for messages from the popout window
-        window.addEventListener("message", (event) => {
+        const messageHandler = (event: MessageEvent) => {
             if (event.data.type === "CLOSE") {
                 $popoutOpened = false;
             } else if (event.data.type === "POPOUT_OPENED") {
@@ -397,7 +397,13 @@
                 });
             }
             
-        });
+        };
+
+        window.addEventListener("message", messageHandler);
+
+        return () => {
+            window.removeEventListener("message", messageHandler);
+        };
     })
 </script>
 

@@ -52,8 +52,10 @@ app.add_middleware(
 # Create the directories if they don't exist
 os.makedirs("uploads", exist_ok=True)
 os.makedirs("trajectories", exist_ok=True)
+os.makedirs("recordings", exist_ok=True)
 
 app.include_router(api.router, prefix="/api")
 app.include_router(ws.router, prefix="/ws")
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 app.mount("/trajectories", StaticFiles(directory="trajectories"), name="trajectories")
+app.mount("/recordings", StaticFiles(directory="recordings"), name="recordings")

@@ -315,10 +315,19 @@ async def plot_data(data: List[Dict[str, float]]):
 
 @router.get("/download/{filename}")
 async def download_video(filename: str):
-    print("Attempting to download file:", filename)
-    file_path = os.path.join('recordings', filename)
-    if os.path.exists(file_path):
-        return FileResponse(file_path)
+    safe_filename = os.path.basename(filename)
+    print("Attempting to download file:", safe_filename)
+
+    candidate_paths = [
+        os.path.join("recordings", safe_filename),
+        os.path.join("uploads", safe_filename),
+        os.path.join(os.path.expanduser("~"), "Documents", "socialiZe", "recordings", safe_filename),
+    ]
+
+    for file_path in candidate_paths:
+        if os.path.exists(file_path):
+            return FileResponse(file_path)
+
     return {"error": "File not found"}
 
 
@@ -327,7 +336,8 @@ async def upload_file(file: UploadFile = File(...)):
     print("Attempting to upload file")
 
     # Check if the file is a video
-    if mimetypes.guess_type(file.filename)[0].startswith('video'):
+    guessed_mime = mimetypes.guess_type(file.filename)[0] or ""
+    if guessed_mime.startswith('video'):
         with open(f'uploads/{file.filename}', 'wb') as buffer:
             shutil.copyfileobj(file.file, buffer)
 
