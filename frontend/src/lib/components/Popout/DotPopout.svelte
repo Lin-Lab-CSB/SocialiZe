@@ -65,7 +65,7 @@
     function startRecording(): void {
         // Send a message to the backend to start recording
         const message = {
-            destination: $recording.savePath.slice(12),
+            destination: $recording.savePath,
             filename: $recording.filename,
             duration: $recording.duration,
         };

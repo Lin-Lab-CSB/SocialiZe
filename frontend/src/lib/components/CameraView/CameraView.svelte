@@ -6,6 +6,8 @@
     import {camChoice} from "$lib/stores/cameraStore";
     import { positionData } from "$lib/stores/loggingStore";
 
+    const API_BASE_URL = "http://127.0.0.1:8000";
+
     let videoStreamUrl: string = "";
     let ws: WebSocket;
     let trackingVisible = false;
@@ -144,7 +146,7 @@
      */
     async function waitForCameraReady(timeoutMs = 10000, intervalMs = 250) {
         const start = Date.now();
-        const url = 'http://localhost:8000/api/camera/camera-ready';
+        const url = `${API_BASE_URL}/api/camera/camera-ready`;
         while (Date.now() - start < timeoutMs) {
             try {
                 const r = await fetch(url);
@@ -170,7 +172,7 @@
     function setCameraSource(): void {
         console.log(`camChoice (calling set enpoint): ${$camChoice}`)
         // set new camera source
-        fetch("http://localhost:8000/api/camera/set", {
+        fetch(`${API_BASE_URL}/api/camera/set`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -200,7 +202,7 @@
      */
     function closeCameraSource(): void {
         // close potential existing camera feed
-        fetch("http://localhost:8000/api/camera/close", {
+        fetch(`${API_BASE_URL}/api/camera/close`, {
             method: "POST",
             // headers: {
             //     "Content-Type": "application/json",

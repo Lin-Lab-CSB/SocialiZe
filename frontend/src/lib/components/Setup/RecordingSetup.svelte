@@ -12,6 +12,8 @@
     import { recordingStatus } from "$lib/stores/statusStore";
     import { isPathReset } from "$lib/stores/dotState";
 
+    const API_BASE_URL = "http://127.0.0.1:8000";
+
     //
     // ASHLEY: Calculated as 85/(0.1617 (mmPerPx))
     let popoutW = 525.8, popoutH = 525.8
@@ -22,6 +24,8 @@
 
     let directoryName: Writable<string> = writable(`${$experimenterName ? `~/Documents/${$experimenterName}` : "~/Documents/socialiZe"}/recordings/`);
     let recordingName: Writable<string> = writable("");
+    let manualDirectoryOverride = false;
+    let manualRecordingNameOverride = false;
     let recordingDuration: number = 0;
     let adaptationDuration: number = 0;
     let stimulusDelay: number = 0;
@@ -48,9 +52,6 @@
 
     $: {
         isStartButtonDisabled = !recordingName && !recordingDuration && !stimulusDelay && !projectName && !$experimenterName && !description;
-        
-        // Update directory name
-        $directoryName = `${$experimenterName ? `~/Documents/${$experimenterName}` : "~/Documents/socialiZe"}/recordings/`;
 
         // Update the filename to include the current date (YYYY-MM-DD)
         const date = new Date();
@@ -72,17 +73,27 @@
             recordingNameParts.push(description.replace(/\s/g, "-"));
         }
 
-        $recordingName = recordingNameParts.join('_');
-        
-        // Update the recording to have a file extension if it doesn't already
-        if ($recordingName && !$recordingName.endsWith(".mp4")) {
-            $recordingName = `${$recordingName}.mp4`;
+        const suggestedRecordingName = recordingNameParts.join('_');
+
+        if (!manualRecordingNameOverride) {
+            $recordingName = suggestedRecordingName;
+            // Update the recording to have a file extension if it doesn't already
+            if ($recordingName && !$recordingName.endsWith(".mp4")) {
+                $recordingName = `${$recordingName}.mp4`;
+            }
         }
-        
-        // Update the directory name to include the filename
-        if ($recordingName) {
-            $directoryName = `${$directoryName}${$recordingName}`;
+
+        if (!manualDirectoryOverride) {
+            $directoryName = `${$experimenterName ? `~/Documents/${$experimenterName}` : "~/Documents/socialiZe"}/recordings/`;
         }
+    }
+
+    function onDirectoryInput(): void {
+        manualDirectoryOverride = true;
+    }
+
+    function onRecordingNameInput(): void {
+        manualRecordingNameOverride = true;
     }
 
     function handleButtonClick(): void {
@@ -121,12 +132,17 @@
     function startRecording(): void {
         syncTrackingConfig();
 
+        const targetFilename = ($recordingName || "recording.mp4").trim();
+        const normalizedFilename = targetFilename.endsWith(".mp4") ? targetFilename : `${targetFilename}.mp4`;
+        const targetDirectory = ($directoryName || "~/Documents/socialiZe/recordings/").trim();
+
         // Send the "START_REC" message to the popout window
         if ($popoutWindow) {
             $popoutWindow.postMessage({
                 type: "START_REC",
                 duration: recordingDuration,
-                filename: $recordingName,
+                filename: normalizedFilename,
+                destination: targetDirectory,
                 tracker_algorithm: trackerAlgorithm,
                 tracker_parameter_set: trackerParameterSet,
                 tracker_params: buildTrackerParams(),
@@ -230,7 +246,7 @@
     }
 
     function syncTrackingConfig(): void {
-        fetch("http://localhost:8000/api/tracking/config", {
+        fetch(`${API_BASE_URL}/api/tracking/config`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -317,7 +333,7 @@
                             $popoutWindow.postMessage({
                                 type: "INIT1",
                                 destination: $directoryName,
-                                recFile: $recordingName,
+                                recFile: ($recordingName || "recording.mp4").endsWith(".mp4") ? $recordingName : `${$recordingName || "recording"}.mp4`,
                                 pathFile: $dotProperties.trajectory_filename,
                                 duration: recordingDuration,
                                 stimulusDelay: stimulusDelay,
@@ -329,7 +345,7 @@
                             $popoutWindow.postMessage({
                                 type: "INIT2",
                                 destination: $directoryName,
-                                recFile: $recordingName,
+                                recFile: ($recordingName || "recording.mp4").endsWith(".mp4") ? $recordingName : `${$recordingName || "recording"}.mp4`,
                                 pathFile: $dotProperties.trajectory_filename,
                                 duration: recordingDuration,
                                 stimulusDelay: stimulusDelay,
@@ -364,9 +380,9 @@
                 }, stimulusDelay * 1000);
 
                 // Set the dotProperties values so CameraView.svelte can make the request to the backend
-                $dotProperties.test.filename = event.data.message.filename;
+                $dotProperties.test.filename = (event.data.message.filename || "recording.mp4").trim();
                 $dotProperties.test.duration = event.data.message.duration;
-                $dotProperties.test.destination = event.data.message.destination;
+                $dotProperties.test.destination = (event.data.message.destination || "~/Documents/socialiZe/recordings/").trim();
                 // let duration: number = $dotProperties.test.duration;
 
                 // Send the message to the backend with the recording metadata
@@ -384,7 +400,7 @@
                 console.log(event.data.data);
 
                 // Send the position data to the backend
-                fetch(`http://localhost:8000/api/log`, {
+                fetch(`${API_BASE_URL}/api/log`, {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
@@ -419,7 +435,7 @@
                 type="text"
                 class="input"
                 bind:value={$directoryName}
-                disabled
+                on:input={onDirectoryInput}
             />
         </div>
 
@@ -430,7 +446,7 @@
                 type="text"
                 class="input"
                 bind:value={$recordingName}
-                disabled
+                on:input={onRecordingNameInput}
             />
         </div>
 

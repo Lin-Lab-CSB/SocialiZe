@@ -23,6 +23,8 @@
     import ManualDotPreview from "$lib/components/DotPreview/ManualDotPreview.svelte";
     import { handleFileUpload as uploadInputFile } from "$lib/utils/handleInputUpload";
 
+    const API_BASE_URL = "http://127.0.0.1:8000";
+
 
     let stimulusType: string = "dot";
 
@@ -35,6 +37,20 @@
             undefined,
         ]);
     let videoPreview: HTMLVideoElement;
+    let videoFileInput: HTMLInputElement;
+    let trackingStatus: string = "";
+    let trackingRunning: boolean = false;
+    let lastTrackingOutputFilename: string = "";
+    let trackerAlgorithm: "will" | "pauline" = "will";
+    let trackerParameterSet: "set1_sensitive" | "set2_balanced" | "set3_strict" = "set2_balanced";
+    let trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
+
+    function isLikelyVideoFile(file: File): boolean {
+        return (
+            file.type.startsWith("video/") ||
+            /\.(mp4|mov|avi|mkv|wmv|m4v|webm)$/i.test(file.name)
+        );
+    }
 
     let fileUpload: Writable<
         [string, boolean, string?, number?, string?, number?]
@@ -57,33 +73,31 @@
      * @returns {void}
      */
     const handleVideoUpload = async (file: string | Blob): Promise<void> => {
-        const formData = new FormData();
-        formData.append("file", file);
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
 
-        const response = await fetch("http://localhost:8000/api/upload", {
-            method: "POST",
-            body: formData,
-        });
+            const response = await fetch(`${API_BASE_URL}/api/upload`, {
+                method: "POST",
+                body: formData,
+            });
 
-        if (response.ok) {
+            if (!response.ok) {
+                const maybeJson = await response.json().catch(() => null);
+                const serverError = maybeJson?.error ? `: ${maybeJson.error}` : "";
+                throw new Error(`Upload failed (HTTP ${response.status})${serverError}`);
+            }
+
             console.log("File uploaded successfully");
 
             // Use the response to get the file path.
             const data = await response.json();
-            console.log(
-                "🚀 ~ file: +page.svelte:52 ~ handleVideoUpload ~ data:",
-                data,
-            );
 
             // Get the file path
-            const filepath = `http://localhost:8000${data.filepath}`;
+            const filepath = `${API_BASE_URL}${data.filepath}`;
 
             // Get the raw name
             const rawName = data.raw_filename;
-            console.log(
-                "🚀 ~ file: +page.svelte:69 ~ handleVideoUpload ~ rawName:",
-                rawName,
-            );
 
             // Get the file size
             const filesize = data.filesize;
@@ -92,11 +106,192 @@
             videoPreview.src = filepath;
 
             // Set the video upload store.
-            $videoUpload = [$videoUpload[0], true, filepath, filesize, rawName];
-        } else {
-            console.error("File upload failed");
+            $videoUpload = ["Video uploaded!", true, filepath, filesize, rawName];
+            trackingStatus = "";
+        } catch (error) {
+            console.error("File upload failed", error);
+            $videoUpload[0] = "Upload failed. Check backend is running and try again.";
+            $videoUpload[1] = false;
         }
     };
+
+    function onVideoInputChange(event: Event): void {
+        if (!(event.currentTarget instanceof HTMLInputElement)) {
+            return;
+        }
+
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        if (file && isLikelyVideoFile(file)) {
+            handleVideoUpload(file);
+        } else if (file) {
+            $videoUpload[0] = "Selected file is not recognized as a video.";
+            $videoUpload[1] = false;
+        }
+
+        // Allow selecting the same file again after reset.
+        input.value = "";
+    }
+
+    function getTrackerPresetDefaults(
+        algorithm: "will" | "pauline",
+        preset: "set1_sensitive" | "set2_balanced" | "set3_strict",
+    ) {
+        if (algorithm === "pauline") {
+            switch (preset) {
+                case "set1_sensitive":
+                    return {
+                        mog2History: 1000,
+                        mog2Threshold: 4,
+                        minArea: 10,
+                        maxArea: 10000,
+                        maxJump: 300,
+                        detectShadows: true,
+                    };
+                case "set3_strict":
+                    return {
+                        mog2History: 1000,
+                        mog2Threshold: 12,
+                        minArea: 10,
+                        maxArea: 10000,
+                        maxJump: 300,
+                        detectShadows: true,
+                    };
+                default:
+                    return {
+                        mog2History: 1000,
+                        mog2Threshold: 8,
+                        minArea: 10,
+                        maxArea: 10000,
+                        maxJump: 300,
+                        detectShadows: true,
+                    };
+            }
+        }
+
+        switch (preset) {
+            case "set1_sensitive":
+                return {
+                    thresholdValue: 16,
+                    minArea: 10,
+                    maxArea: 10000,
+                    maxJump: 500,
+                    holdFrames: 20,
+                    numBgFrames: 300,
+                    kernelSize: 3,
+                };
+            case "set3_strict":
+                return {
+                    thresholdValue: 24,
+                    minArea: 10,
+                    maxArea: 10000,
+                    maxJump: 500,
+                    holdFrames: 20,
+                    numBgFrames: 300,
+                    kernelSize: 3,
+                };
+            default:
+                return {
+                    thresholdValue: 20,
+                    minArea: 10,
+                    maxArea: 10000,
+                    maxJump: 500,
+                    holdFrames: 20,
+                    numBgFrames: 300,
+                    kernelSize: 3,
+                };
+        }
+    }
+
+    function buildTrackerParams(): Record<string, number | boolean> {
+        if (trackerAlgorithm === "pauline") {
+            return {
+                MOG2_HISTORY: trackerParams.mog2History,
+                MOG2_THRESHOLD: trackerParams.mog2Threshold,
+                MIN_AREA: trackerParams.minArea,
+                MAX_AREA: trackerParams.maxArea,
+                MAX_JUMP: trackerParams.maxJump,
+                DETECT_SHADOWS: trackerParams.detectShadows,
+            };
+        }
+
+        return {
+            THRESHOLD_VALUE: trackerParams.thresholdValue,
+            MIN_AREA: trackerParams.minArea,
+            MAX_AREA: trackerParams.maxArea,
+            MAX_JUMP: trackerParams.maxJump,
+            HOLD_FRAMES: trackerParams.holdFrames,
+            NUM_BG_FRAMES: trackerParams.numBgFrames,
+            KERNEL_SIZE: trackerParams.kernelSize,
+        };
+    }
+
+    async function runOfflineTracking(): Promise<void> {
+        const videoFilename = $videoUpload[4];
+        if (!videoFilename || trackingRunning) {
+            return;
+        }
+
+        trackingRunning = true;
+        trackingStatus = "Running offline tracking...";
+        lastTrackingOutputFilename = "";
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/tracking/offline`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    video_filename: videoFilename,
+                    algorithm: trackerAlgorithm,
+                    parameter_set: trackerParameterSet,
+                    params: buildTrackerParams(),
+                }),
+            });
+
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.error || `HTTP error ${response.status}`);
+            }
+
+            trackingStatus = `Tracking complete: ${result.output_filename}`;
+            lastTrackingOutputFilename = result.output_filename || "";
+        } catch (error) {
+            trackingStatus = `Tracking failed: ${error}`;
+            lastTrackingOutputFilename = "";
+        } finally {
+            trackingRunning = false;
+        }
+    }
+
+    async function downloadTrackingCsv(): Promise<void> {
+        if (!lastTrackingOutputFilename) {
+            return;
+        }
+
+        try {
+            const csvUrl = `${API_BASE_URL}/trajectories/${encodeURIComponent(lastTrackingOutputFilename)}`;
+            const response = await fetch(csvUrl);
+            if (!response.ok) {
+                throw new Error(`Download failed (HTTP ${response.status})`);
+            }
+
+            const blob = await response.blob();
+            const objectUrl = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = objectUrl;
+            link.download = lastTrackingOutputFilename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(objectUrl);
+        } catch (error) {
+            trackingStatus = `Download failed: ${error}`;
+        }
+    }
+
+    $: trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
 
     /**
      * Handle when the user uploads a CSV file of DLC data containing fish coordinates.
@@ -177,6 +372,8 @@
 
         // Reset the video preview.
         videoPreview.src = "";
+        trackingStatus = "";
+        lastTrackingOutputFilename = "";
     };
 
     /**
@@ -344,8 +541,11 @@
                                 event.preventDefault();
                                 console.log(event.dataTransfer.files[0]);
                                 const file = event.dataTransfer.files[0];
-                                if (file && file.type.startsWith("video/")) {
+                                if (file && isLikelyVideoFile(file)) {
                                     handleVideoUpload(file);
+                                } else if (file) {
+                                    $videoUpload[0] = "Dropped file is not recognized as a video.";
+                                    $videoUpload[1] = false;
                                 }
 
                                 $videoUpload[0] = "File dropped!";
@@ -383,7 +583,7 @@
                                     <div class="flex flex-row w-full space-x-2">
                                         <button
                                             class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded w-full mb-2"
-                                            on:click={resetUpload}
+                                            on:click|stopPropagation={resetUpload}
                                         >
                                             Reset
                                         </button>
@@ -403,24 +603,70 @@
                                             {$videoUpload[0]}
                                         </p>
                                     {/if}
+                                    <button
+                                        type="button"
+                                        class="btn variant-filled-secondary"
+                                        on:click|preventDefault|stopPropagation={() => {
+                                            videoFileInput?.click();
+                                        }}
+                                    >
+                                        Choose Video
+                                    </button>
                                     <input
                                         type="file"
                                         accept="video/*"
                                         class="hidden"
-                                        on:change={(event) => {
-                                            // @ts-ignore
-                                            const file = event.target.files[0];
-                                            if (
-                                                file &&
-                                                file.type.startsWith("video/")
-                                            ) {
-                                                handleVideoUpload(file);
-                                            }
-                                        }}
+                                        bind:this={videoFileInput}
+                                        on:change={onVideoInputChange}
                                     />
                                 </div>
                             {/if}
                         </label>
+
+                        <div class="mt-3 w-full rounded-lg border border-base-300 p-3 text-left">
+                            <div class="flex flex-col gap-2">
+                                <label class="flex flex-col text-sm">
+                                    Tracking algorithm
+                                    <select class="select select-sm" bind:value={trackerAlgorithm}>
+                                        <option value="will">Will</option>
+                                        <option value="pauline">Pauline</option>
+                                    </select>
+                                </label>
+
+                                <label class="flex flex-col text-sm">
+                                    Tracker preset
+                                    <select class="select select-sm" bind:value={trackerParameterSet}>
+                                        <option value="set1_sensitive">set1_sensitive</option>
+                                        <option value="set2_balanced">set2_balanced</option>
+                                        <option value="set3_strict">set3_strict</option>
+                                    </select>
+                                </label>
+
+                                <button
+                                    class="bg-primary-500 hover:bg-primary-700 text-white font-bold py-2 px-4 rounded w-full mt-2 disabled:opacity-60"
+                                    on:click|preventDefault={runOfflineTracking}
+                                    disabled={trackingRunning || !$videoUpload[4]}
+                                >
+                                    {trackingRunning ? "Tracking..." : "Run Offline Tracking"}
+                                </button>
+
+                                <button
+                                    class="bg-secondary-500 hover:bg-secondary-700 text-white font-bold py-2 px-4 rounded w-full disabled:opacity-60"
+                                    on:click|preventDefault={downloadTrackingCsv}
+                                    disabled={!lastTrackingOutputFilename || trackingRunning}
+                                >
+                                    Download Tracking CSV
+                                </button>
+
+                                {#if !$videoUpload[4]}
+                                    <p class="text-sm text-gray-400">Upload a video first to enable offline tracking.</p>
+                                {/if}
+
+                                {#if trackingStatus}
+                                    <p class="text-sm text-gray-400">{trackingStatus}</p>
+                                {/if}
+                            </div>
+                        </div>
                     </svelte:fragment>
                 </AccordionItem>
                 <AccordionItem>

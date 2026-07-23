@@ -327,7 +327,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                 if command == "start" and not is_recording:
                     duration = int(message.get("duration", 0))
                     start_time = datetime.now()
-                    destination = message.get("destination", get_default_recording_destination())
+                    destination = message.get("recording_directory", message.get("destination", get_default_recording_destination()))
 
                     # Determine the save path for the video
                     video_save_path, filename = setup_video_recording(destination, message)
@@ -498,7 +498,10 @@ def setup_video_recording(destination, message):
         os.makedirs(dest_folder)
 
     trial_number = len([name for name in os.listdir(dest_folder) if os.path.isfile(os.path.join(dest_folder, name))])
-    video_file_name = message.get("filename", f"RENAME_recording_{trial_number + 1}.mp4")
+    requested_name = str(
+        message.get("recording_name", message.get("filename", f"RENAME_recording_{trial_number + 1}.mp4"))
+    ).strip()
+    video_file_name = os.path.basename(requested_name) if requested_name else f"RENAME_recording_{trial_number + 1}.mp4"
     if not video_file_name.endswith(".mp4"):
         video_file_name += ".mp4"
 
