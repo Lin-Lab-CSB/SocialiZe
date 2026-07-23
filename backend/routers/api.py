@@ -19,6 +19,15 @@ from tracking import TrackingSession, create_tracker
 router = APIRouter()
 
 
+async def _run_blocking(func, *args, **kwargs):
+    """Run blocking work in a thread, compatible with Python 3.8+."""
+    if hasattr(asyncio, "to_thread"):
+        return await asyncio.to_thread(func, *args, **kwargs)
+
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, lambda: func(*args, **kwargs))
+
+
 class DataModel(BaseModel):
     x: float
     y: float
@@ -274,7 +283,7 @@ def _run_offline_tracking(request: OfflineTrackingRequest) -> Dict[str, Any]:
 )
 async def offline_tracking(request: OfflineTrackingRequest):
     try:
-        result = await asyncio.to_thread(_run_offline_tracking, request)
+        result = await _run_blocking(_run_offline_tracking, request)
     except Exception as e:
         return {"success": False, "error": str(e)}
 

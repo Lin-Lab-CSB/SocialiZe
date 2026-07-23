@@ -33,6 +33,15 @@ tracking_config: Dict[str, Any] = {
 # Lock to synchronize camera swaps and reads to avoid races
 camera_lock: asyncio.Lock = asyncio.Lock()
 
+
+async def _run_blocking(func, *args, **kwargs):
+    """Run blocking work in a thread, compatible with Python 3.8+."""
+    if hasattr(asyncio, "to_thread"):
+        return await asyncio.to_thread(func, *args, **kwargs)
+
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, lambda: func(*args, **kwargs))
+
 async def async_set_camera_source(source: Optional[CameraSource]):
     """Asynchronously set the camera source while safely releasing the previous one.
 
@@ -51,7 +60,7 @@ async def async_set_camera_source(source: Optional[CameraSource]):
     # Release previous camera outside of lock via thread to avoid blocking the event loop
     if prev is not None:
         try:
-            await asyncio.to_thread(prev.release)
+            await _run_blocking(prev.release)
         except Exception as e:
             print(f"Error while releasing previous camera source: {e}")
 
@@ -154,7 +163,7 @@ async def get_camera_feed():
 
             # Run the blocking read in a thread
             try:
-                ret, frame = await asyncio.to_thread(src.read)
+                ret, frame = await _run_blocking(src.read)
             except Exception as e:
                 print(f"Error during camera read: {e}")
                 await asyncio.sleep(0.01)
@@ -232,7 +241,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                         # write in a thread to avoid blocking if OpenCV is slow
                         if video_writer is not None:
                             try:
-                                await asyncio.to_thread(video_writer.write, high_res_frame)
+                                await _run_blocking(video_writer.write, high_res_frame)
                             except Exception as e:
                                 print(f"Error writing video frame: {e}")
 
@@ -444,7 +453,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                         video_save_path,
                         f"{tracking_csv_stem}_{tracking_session.algorithm}_{tracking_session.parameter_set}_tracking.csv",
                     )
-                    await asyncio.to_thread(tracking_session.export_csv, tracking_csv)
+                    await _run_blocking(tracking_session.export_csv, tracking_csv)
                     print(f"Exported tracking to {tracking_csv}")
         except Exception as e:
             print(f"Error exporting/clearing logs: {e}")
