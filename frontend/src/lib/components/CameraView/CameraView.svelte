@@ -98,7 +98,7 @@
             let duration: number = $dotProperties.test.duration;
             let destination: string = $dotProperties.test.destination;
 
-            ws.send(JSON.stringify({ command: "start", filename: filename, duration: duration, destination: destination }));
+            ws.send(JSON.stringify({ command: "start", recording_name: filename, duration: duration, recording_directory: destination }));
 
             // Post a message to the popout window of the filename and duration
             // if ($popoutWindow) {
