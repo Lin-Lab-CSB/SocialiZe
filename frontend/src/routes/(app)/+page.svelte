@@ -38,12 +38,24 @@
         ]);
     let videoPreview: HTMLVideoElement;
     let videoFileInput: HTMLInputElement;
+    let offlineVideoFileInput: HTMLInputElement;
     let trackingStatus: string = "";
     let trackingRunning: boolean = false;
     let lastTrackingOutputFilename: string = "";
+    let offlineTrackingSource: "stimulus_video" | "separate_video" = "stimulus_video";
     let trackerAlgorithm: "will" | "pauline" = "will";
     let trackerParameterSet: "set1_sensitive" | "set2_balanced" | "set3_strict" = "set2_balanced";
     let trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
+    let selectedTrackingFilename: string | undefined = undefined;
+
+    let offlineVideoUpload: Writable<[string, boolean, string?, number?, string?]> =
+        writable([
+            "Drag and drop a video here or click to upload.",
+            false,
+            undefined,
+            undefined,
+            undefined,
+        ]);
 
     function isLikelyVideoFile(file: File): boolean {
         return (
@@ -72,7 +84,10 @@
      * @param {string | Blob} file - The video file to be uploaded.
      * @returns {void}
      */
-    const handleVideoUpload = async (file: string | Blob): Promise<void> => {
+    const handleVideoUpload = async (
+        file: string | Blob,
+        mode: "stimulus" | "offline" = "stimulus",
+    ): Promise<void> => {
         try {
             const formData = new FormData();
             formData.append("file", file);
@@ -102,16 +117,25 @@
             // Get the file size
             const filesize = data.filesize;
 
-            // Set the video preview.
-            videoPreview.src = filepath;
+            if (mode === "stimulus") {
+                // Set the video preview.
+                videoPreview.src = filepath;
 
-            // Set the video upload store.
-            $videoUpload = ["Video uploaded!", true, filepath, filesize, rawName];
+                // Set the video upload store.
+                $videoUpload = ["Video uploaded!", true, filepath, filesize, rawName];
+            } else {
+                $offlineVideoUpload = ["Video uploaded!", true, filepath, filesize, rawName];
+            }
             trackingStatus = "";
         } catch (error) {
             console.error("File upload failed", error);
-            $videoUpload[0] = "Upload failed. Check backend is running and try again.";
-            $videoUpload[1] = false;
+            if (mode === "stimulus") {
+                $videoUpload[0] = "Upload failed. Check backend is running and try again.";
+                $videoUpload[1] = false;
+            } else {
+                $offlineVideoUpload[0] = "Upload failed. Check backend is running and try again.";
+                $offlineVideoUpload[1] = false;
+            }
         }
     };
 
@@ -123,13 +147,30 @@
         const input = event.currentTarget;
         const file = input.files?.[0];
         if (file && isLikelyVideoFile(file)) {
-            handleVideoUpload(file);
+            handleVideoUpload(file, "stimulus");
         } else if (file) {
             $videoUpload[0] = "Selected file is not recognized as a video.";
             $videoUpload[1] = false;
         }
 
         // Allow selecting the same file again after reset.
+        input.value = "";
+    }
+
+    function onOfflineVideoInputChange(event: Event): void {
+        if (!(event.currentTarget instanceof HTMLInputElement)) {
+            return;
+        }
+
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        if (file && isLikelyVideoFile(file)) {
+            handleVideoUpload(file, "offline");
+        } else if (file) {
+            $offlineVideoUpload[0] = "Selected file is not recognized as a video.";
+            $offlineVideoUpload[1] = false;
+        }
+
         input.value = "";
     }
 
@@ -227,7 +268,10 @@
     }
 
     async function runOfflineTracking(): Promise<void> {
-        const videoFilename = $videoUpload[4];
+        const videoFilename =
+            offlineTrackingSource === "stimulus_video"
+                ? $videoUpload[4]
+                : $offlineVideoUpload[4];
         if (!videoFilename || trackingRunning) {
             return;
         }
@@ -292,6 +336,10 @@
     }
 
     $: trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
+    $: selectedTrackingFilename =
+        offlineTrackingSource === "stimulus_video"
+            ? $videoUpload[4]
+            : $offlineVideoUpload[4];
 
     /**
      * Handle when the user uploads a CSV file of DLC data containing fish coordinates.
@@ -372,6 +420,20 @@
 
         // Reset the video preview.
         videoPreview.src = "";
+        trackingStatus = "";
+        lastTrackingOutputFilename = "";
+    };
+
+    const resetOfflineUpload = (event: { preventDefault: () => void; }): void => {
+        event.preventDefault();
+        $offlineVideoUpload = [
+            "Drag and drop a video here or click to upload.",
+            false,
+            undefined,
+            undefined,
+            undefined,
+        ];
+
         trackingStatus = "";
         lastTrackingOutputFilename = "";
     };
@@ -623,8 +685,114 @@
                             {/if}
                         </label>
 
-                        <div class="mt-3 w-full rounded-lg border border-base-300 p-3 text-left">
+                        <p class="mt-3 text-sm text-gray-400">
+                            This upload is used for on-screen video stimulation during recording.
+                        </p>
+                    </svelte:fragment>
+                </AccordionItem>
+                <AccordionItem>
+                    <svelte:fragment slot="lead">
+                        <Icon icon="mdi:chart-timeline-variant" class="w-6 h-6" />
+                    </svelte:fragment>
+                    <svelte:fragment slot="summary"
+                        >Offline Tracking</svelte:fragment
+                    >
+                    <svelte:fragment slot="content">
+                        <div class="w-full rounded-lg border border-base-300 p-3 text-left">
                             <div class="flex flex-col gap-2">
+                                <label class="flex flex-col text-sm">
+                                    Offline tracking source
+                                    <select class="select select-sm" bind:value={offlineTrackingSource}>
+                                        <option value="stimulus_video">Use stimulation video</option>
+                                        <option value="separate_video">Upload separate tracking video</option>
+                                    </select>
+                                </label>
+
+                                {#if offlineTrackingSource === "separate_video"}
+                                    <label
+                                        class="{$offlineVideoUpload[1]
+                                            ? 'bg-gray-800'
+                                            : ''} flex flex-col items-center justify-center h-48 w-full border-2 border-dashed border-gray-400 rounded-xl hover:cursor-pointer hover:bg-gray-800"
+                                        on:dragover={(event) => {
+                                            event.preventDefault();
+                                            $offlineVideoUpload[1] = true;
+                                            $offlineVideoUpload[0] = "File can be dropped here!";
+                                        }}
+                                        on:drop={(event) => {
+                                            event.preventDefault();
+                                            const file = event.dataTransfer.files[0];
+                                            if (file && isLikelyVideoFile(file)) {
+                                                handleVideoUpload(file, "offline");
+                                            } else if (file) {
+                                                $offlineVideoUpload[0] = "Dropped file is not recognized as a video.";
+                                                $offlineVideoUpload[1] = false;
+                                            }
+                                            $offlineVideoUpload[0] = "File dropped!";
+                                        }}
+                                        on:dragleave={() => {
+                                            $offlineVideoUpload[1] = false;
+                                            $offlineVideoUpload[0] =
+                                                "Drag and drop a video here or click to upload.";
+                                        }}
+                                    >
+                                        {#if $offlineVideoUpload[2]}
+                                            <div
+                                                class="flex flex-col items-center justify-center space-y-2 m-2"
+                                            >
+                                                <Icon icon="mdi:video" class="w-12 h-12" />
+                                                <div
+                                                    class="flex flex-col items-center justify-center space-y-2"
+                                                >
+                                                    <p class="text-gray-400">
+                                                        {$offlineVideoUpload[2].split("/").pop()}
+                                                    </p>
+                                                    <p class="text-gray-400">
+                                                        {new Intl.NumberFormat("en-US", {
+                                                            style: "decimal",
+                                                        }).format(
+                                                            $offlineVideoUpload[3] / 1024 / 1024,
+                                                        )}{" "}
+                                                        MB
+                                                    </p>
+                                                </div>
+                                                <div class="flex flex-row w-full space-x-2">
+                                                    <button
+                                                        class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded w-full mb-2"
+                                                        on:click|stopPropagation={resetOfflineUpload}
+                                                    >
+                                                        Reset
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        {:else}
+                                            <div
+                                                class="flex flex-col items-center justify-center space-y-2"
+                                            >
+                                                <Icon icon="mdi:video" class="w-12 h-12" />
+                                                <p class="text-gray-400">
+                                                    {$offlineVideoUpload[0]}
+                                                </p>
+                                                <button
+                                                    type="button"
+                                                    class="btn variant-filled-secondary"
+                                                    on:click|preventDefault|stopPropagation={() => {
+                                                        offlineVideoFileInput?.click();
+                                                    }}
+                                                >
+                                                    Choose Tracking Video
+                                                </button>
+                                                <input
+                                                    type="file"
+                                                    accept="video/*"
+                                                    class="hidden"
+                                                    bind:this={offlineVideoFileInput}
+                                                    on:change={onOfflineVideoInputChange}
+                                                />
+                                            </div>
+                                        {/if}
+                                    </label>
+                                {/if}
+
                                 <label class="flex flex-col text-sm">
                                     Tracking algorithm
                                     <select class="select select-sm" bind:value={trackerAlgorithm}>
@@ -645,7 +813,7 @@
                                 <button
                                     class="bg-primary-500 hover:bg-primary-700 text-white font-bold py-2 px-4 rounded w-full mt-2 disabled:opacity-60"
                                     on:click|preventDefault={runOfflineTracking}
-                                    disabled={trackingRunning || !$videoUpload[4]}
+                                    disabled={trackingRunning || !selectedTrackingFilename}
                                 >
                                     {trackingRunning ? "Tracking..." : "Run Offline Tracking"}
                                 </button>
@@ -658,8 +826,8 @@
                                     Download Tracking CSV
                                 </button>
 
-                                {#if !$videoUpload[4]}
-                                    <p class="text-sm text-gray-400">Upload a video first to enable offline tracking.</p>
+                                {#if !selectedTrackingFilename}
+                                    <p class="text-sm text-gray-400">Upload a video for the selected offline tracking source.</p>
                                 {/if}
 
                                 {#if trackingStatus}
