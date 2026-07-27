@@ -237,14 +237,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                         # Asynchronously log the frame with the captured timestamp
                         await logger.log_frame(frame_count, timestamp)
 
-                        await writer_ready.wait()
-                        # write in a thread to avoid blocking if OpenCV is slow
-                        if video_writer is not None:
-                            try:
-                                await _run_blocking(video_writer.write, high_res_frame)
-                            except Exception as e:
-                                print(f"Error writing video frame: {e}")
-
+                        # Process tracking first, so we can draw it on the frame before writing
+                        tracking_result = None
                         if tracking_session is not None:
                             try:
                                 tracking_result = tracking_session.process(
@@ -252,19 +246,36 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                                     frame_idx=frame_count,
                                     time_s=frame_count / frame_rate,
                                 )
-                                if tracking_result is not None and np.isfinite(tracking_result.x) and np.isfinite(tracking_result.y):
-                                    await websocket.send_json({
-                                        "type": "tracking",
-                                        "frame": tracking_result.frame,
-                                        "time_s": tracking_result.time_s,
-                                        "x": tracking_result.x,
-                                        "y": tracking_result.y,
-                                        "area": tracking_result.area,
-                                        "frame_width": high_res_frame.shape[1],
-                                        "frame_height": high_res_frame.shape[0],
-                                    })
                             except Exception as track_err:
                                 print(f"Tracking error: {track_err}")
+
+                        # Draw tracking marker on the frame if we have valid tracking data
+                        frame_to_write = high_res_frame.copy()
+                        if tracking_result is not None and np.isfinite(tracking_result.x) and np.isfinite(tracking_result.y):
+                            x, y = int(tracking_result.x), int(tracking_result.y)
+                            # Draw red circle at tracked position
+                            cv2.circle(frame_to_write, (x, y), radius=15, color=(0, 0, 255), thickness=2)
+
+                        await writer_ready.wait()
+                        # write in a thread to avoid blocking if OpenCV is slow
+                        if video_writer is not None:
+                            try:
+                                await _run_blocking(video_writer.write, frame_to_write)
+                            except Exception as e:
+                                print(f"Error writing video frame: {e}")
+
+                        # Send tracking data to websocket
+                        if tracking_result is not None and np.isfinite(tracking_result.x) and np.isfinite(tracking_result.y):
+                            await websocket.send_json({
+                                "type": "tracking",
+                                "frame": tracking_result.frame,
+                                "time_s": tracking_result.time_s,
+                                "x": tracking_result.x,
+                                "y": tracking_result.y,
+                                "area": tracking_result.area,
+                                "frame_width": high_res_frame.shape[1],
+                                "frame_height": high_res_frame.shape[0],
+                            })
 
                         frame_count += 1
                     else:
