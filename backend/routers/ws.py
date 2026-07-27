@@ -228,6 +228,33 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
         try:
             # camera_feed is now an async generator
             async for high_res_frame, resized_frame in camera_feed:
+                # Process tracking early so we can draw on the frame
+                tracking_result = None
+                if is_recording and tracking_session is not None:
+                    try:
+                        tracking_result = tracking_session.process(
+                            frame=high_res_frame,
+                            frame_idx=frame_count,
+                            time_s=frame_count / frame_rate,
+                        )
+                    except Exception as track_err:
+                        print(f"Tracking error: {track_err}")
+
+                # Draw tracking marker on both frames if we have valid tracking data
+                frame_to_display = resized_frame.copy()
+                frame_to_write = high_res_frame.copy()
+                
+                if tracking_result is not None and np.isfinite(tracking_result.x) and np.isfinite(tracking_result.y):
+                    # Draw on high-res frame (for video)
+                    x_hires, y_hires = int(tracking_result.x), int(tracking_result.y)
+                    cv2.circle(frame_to_write, (x_hires, y_hires), radius=15, color=(0, 0, 255), thickness=2)
+                    
+                    # Draw on resized frame (for preview) - scale coordinates
+                    scale_x = resized_frame.shape[1] / high_res_frame.shape[1]
+                    scale_y = resized_frame.shape[0] / high_res_frame.shape[0]
+                    x_preview = int(tracking_result.x * scale_x)
+                    y_preview = int(tracking_result.y * scale_y)
+                    cv2.circle(frame_to_display, (x_preview, y_preview), radius=8, color=(0, 0, 255), thickness=2)
 
                 if is_recording:
                     print(f"frame rate: {frame_rate},  duration: {duration},  frame count: {frame_count}")
@@ -236,25 +263,6 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                         timestamp = datetime.now()
                         # Asynchronously log the frame with the captured timestamp
                         await logger.log_frame(frame_count, timestamp)
-
-                        # Process tracking first, so we can draw it on the frame before writing
-                        tracking_result = None
-                        if tracking_session is not None:
-                            try:
-                                tracking_result = tracking_session.process(
-                                    frame=high_res_frame,
-                                    frame_idx=frame_count,
-                                    time_s=frame_count / frame_rate,
-                                )
-                            except Exception as track_err:
-                                print(f"Tracking error: {track_err}")
-
-                        # Draw tracking marker on the frame if we have valid tracking data
-                        frame_to_write = high_res_frame.copy()
-                        if tracking_result is not None and np.isfinite(tracking_result.x) and np.isfinite(tracking_result.y):
-                            x, y = int(tracking_result.x), int(tracking_result.y)
-                            # Draw red circle at tracked position
-                            cv2.circle(frame_to_write, (x, y), radius=15, color=(0, 0, 255), thickness=2)
 
                         await writer_ready.wait()
                         # write in a thread to avoid blocking if OpenCV is slow
@@ -284,7 +292,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
 
                 # Convert frame to JPEG for WebSocket transmission
                 try:
-                    ret, jpeg_frame = cv2.imencode('.jpg', resized_frame)
+                    ret, jpeg_frame = cv2.imencode('.jpg', frame_to_display)
                     if ret:
                         await websocket.send_bytes(jpeg_frame.tobytes())
                 except Exception as e:
