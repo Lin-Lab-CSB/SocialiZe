@@ -10,6 +10,9 @@ conda activate socialize
 Start the server:
 uvicorn main:app --reload
 
+If you are already in the repository root, use:
+uvicorn main:app --reload --app-dir backend
+
 Terminal 2: Start the Frontend
 Open a regular terminal window (Command Prompt or PowerShell).
 

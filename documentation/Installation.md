@@ -116,6 +116,12 @@ uvicorn main:app --reload
 
 This will run the FastAPI backend server which the frontend will be communicating with to receive the camera feed.
 
+If you prefer to run from the repository root instead of `backend`, use:
+
+```bash
+uvicorn main:app --reload --app-dir backend
+```
+
 ## Post Installation
 
 After the setup is complete, you can run the frontend and backend using the following commands:
@@ -140,4 +146,10 @@ npm run dev
 ```bash
 cd backend
 uvicorn main:app --reload
+```
+
+Or from the repository root:
+
+```bash
+uvicorn main:app --reload --app-dir backend
 ```

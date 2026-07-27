@@ -44,6 +44,8 @@ Afterwards, open two terminal windows so we can configure the backend and fronte
     uvicorn main:app --reload
     ```
 
+   Run that command from inside `backend/`. If you want to stay in the repo root, use `uvicorn main:app --reload --app-dir backend` instead.
+
 ### Frontend
 
 1. Navigate to the `frontend/` directory
