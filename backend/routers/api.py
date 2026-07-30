@@ -111,15 +111,7 @@ async def set_camera(source: CamSource):
     # `device` will only hold one thing
     cam_args = {}
     device = int(source.device)
-    if device == -2:
-        cam_args = {
-            'source_type': 'dummy',
-            'fps': 20,
-            'width': 1920,
-            'height': 1200,
-        }
-        
-    elif device == 0:
+    if device == 0:
         cam_args = {
                 'source_type': 'pyspin',
                 'camera_index': 0,
@@ -130,9 +122,11 @@ async def set_camera(source: CamSource):
                 }
             }
     else:
+        api_preference = cv2.CAP_DSHOW if os.name == "nt" else cv2.CAP_ANY
         cam_args = {
             'source_type': 'opencv',
             'device': device - 1,
+            'api_preference': api_preference,
             'config': {
                 'fps': 20,
                 'width': 1920,

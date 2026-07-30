@@ -66,8 +66,7 @@
         <label for="camChoice">Choose a camera source...</label>
         <select name="camChoice" id="camChoice" class="select"
                 bind:value={$camChoice}>
-            <option value="-2">Dummy (Test Source)</option>
-            <option value="1">Webcam (OpenCV Camera 0)</option>
+            <option value="1">Webcam (Current Device)</option>
             <option value="0">PySpin Camera</option>
             {#each $camOptions.filter((opt) => opt !== 0) as opt (opt)}
                 <option value={String(opt + 1)}>OpenCV Camera {opt}</option>

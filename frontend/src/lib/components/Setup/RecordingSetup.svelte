@@ -430,7 +430,7 @@
     <!-- Settings -->
     <div class="flex flex-col px-4 py-2 justify-center w-full">
         <Accordion>
-            <AccordionItem open>
+            <AccordionItem>
                 <svelte:fragment slot="lead">
                     <Icon icon="mdi:movie-open-cog" class="w-6 h-6" />
                 </svelte:fragment>

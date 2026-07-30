@@ -6,7 +6,7 @@ for your application. Update this file to choose your camera backend.
 """
 
 from typing import List, Optional
-from cam_sources.CameraSource import CameraSource, DummyCameraSource
+from cam_sources.CameraSource import CameraSource
 import cv2
 
 def create_camera_source(source_type: str, **kwargs) -> CameraSource:
@@ -14,7 +14,7 @@ def create_camera_source(source_type: str, **kwargs) -> CameraSource:
     Factory function to create a camera source based on type.
     
     Args:
-        source_type: 'pyspin', 'opencv', 'dummy', or other custom type
+        source_type: 'pyspin', 'opencv', or other custom type
         **kwargs: arguments to pass to the source constructor
     
     Returns:
@@ -29,9 +29,6 @@ def create_camera_source(source_type: str, **kwargs) -> CameraSource:
         
         # OpenCV from file
         source = create_camera_source('opencv', path='video.mp4')
-        
-        # Dummy source for testing
-        source = create_camera_source('dummy', width=1920, height=1200)
     """
     
     if source_type == 'pyspin':
@@ -54,24 +51,11 @@ def create_camera_source(source_type: str, **kwargs) -> CameraSource:
         
         # Support both 'device' (webcam index) and 'path' (file/RTSP URL)
         device_or_path = kwargs.get('device', kwargs.get('path', 0))
-        api_preference = kwargs.get('api_preference', -1)  # -1 means CV_CAP_ANY
+        api_preference = kwargs.get('api_preference', cv2.CAP_ANY)
 
-        source = OpenCVCameraSource(device_or_path)
+        source = OpenCVCameraSource(device_or_path, api_preference=api_preference)
         
         # Apply config
-        config = kwargs.get('config', {})
-        if config:
-            source.configure(**config)
-        
-        return source
-    
-    elif source_type == 'dummy':
-        width = kwargs.get('width', 640)
-        height = kwargs.get('height', 480)
-        fps = kwargs.get('fps', 20)
-        
-        source = DummyCameraSource(width=width, height=height, fps=fps)
-        
         config = kwargs.get('config', {})
         if config:
             source.configure(**config)
@@ -123,17 +107,6 @@ DEFAULT_CAMERA_CONFIG = {
 #         'fps': 20,
 #     }
 # }
-
-# ============================================================
-# CONFIG 4: Dummy source for testing
-# ============================================================
-# DEFAULT_CAMERA_CONFIG = {
-#     'source_type': 'dummy',
-#     'width': 1920,
-#     'height': 1200,
-#     'fps': 20,
-# }
-
 
 def get_default_camera_source() -> CameraSource:
     """Create and return the default camera source based on DEFAULT_CAMERA_CONFIG."""

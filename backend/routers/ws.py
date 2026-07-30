@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 from fastapi import APIRouter, WebSocket, Depends
 from FrameLogger import AsyncFrameLogger
-from cam_sources.CameraSource import CameraSource, DummyCameraSource
+from cam_sources.CameraSource import CameraSource
 from tracking import DEFAULT_TRACKER_PRESETS, TRACKER_ALGORITHMS, TrackingSession, create_tracker
 
 # Import for backward compatibility; typically you'd initialize from config or endpoint parameter
@@ -157,9 +157,9 @@ async def get_camera_feed():
             # Acquire a snapshot of the current camera source safely
             async with camera_lock:
                 src = camera_source
-                if src is None:
-                    # If not configured, use a dummy source locally without changing global variable
-                    src = DummyCameraSource(width=1920, height=1200, fps=20)
+            if src is None:
+                await asyncio.sleep(0.05)
+                continue
 
             # Run the blocking read in a thread
             try:

@@ -1,8 +1,6 @@
 <script lang="ts">
 
     import { writable, type Writable } from "svelte/store";
-    import Icon from "@iconify/svelte";
-    import { slide } from "svelte/transition";
     import { dotProperties } from "$lib/stores/dotTestStore";
     import { onMount } from "svelte";
     import { unitProperties } from "$lib/stores/unitStore";
@@ -28,12 +26,6 @@
     }
 
     let dot: HTMLDivElement;
-
-    let showExtraSettings = false;
-
-    function toggleExtraSettings() {
-        showExtraSettings = !showExtraSettings;
-    }
 
     function updateDot() {
         dot.style.width = `calc(100% * ${$dotProperties.width / 100})`;
@@ -77,114 +69,66 @@
         <div class="flex flex-row items-center my-2">
             <div class="flex flex-col my-2 mr-2 w-full">
                 <label for="stimulusShape">Shape:</label>
-                <div class="flex flex-row items-center w-full">
-                    <!-- TODO: bind to shape trait in store -->
-                    <select name="stimulusShape" id="stimulusShape" class="select mr-2" on:input={updateDot} bind:value={$dotProperties.shape}>
-                        <option value="dot">Dot</option>
-                        <option value="stick">Stick</option>
-                    </select>
-
-                    <!-- Show Extra Settings -->
-                    <button class="w-1/12 btn-icon" type="button" on:click={toggleExtraSettings}>
-                        <Icon icon="mdi:cog" class="w-full h-full" />
-                    </button>
-                </div>
+                <!-- TODO: bind to shape trait in store -->
+                <select name="stimulusShape" id="stimulusShape" class="select" on:input={updateDot} bind:value={$dotProperties.shape}>
+                    <option value="dot">Dot</option>
+                    <option value="stick">Stick</option>
+                </select>
             </div>
         </div>
-        {#if showExtraSettings}
-            {#if $dotProperties.shape === 'dot'}
-                <div class="transition-all duration-500 ease-in-out" transition:slide>
-                    <label for="radius" class="font-semibold">Radius:</label>
-                    <div class = "flex flex-row items-center w-full mb-2 gap-2">
-                        <div class="relative w-full">
-                            <input
-                                id="radius"
-                                type="number"
-                                min="0"
-                                max="100"
-                                on:change={updateDotOnPxhange}
-                                bind:value={radiusPx}
-                                class="input pr-10 w-full"  
-                            />
-                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> px</span>
-                        </div>
-                        =
-                        <div class="relative w-full">
-                            <input
-                                id="radius"
-                                type="number"
-                                min="0"
-                                max="100"
-                                on:change={updateDotOnMmChange}
-                                bind:value={radiusMm}
-                                class="input pr-10 w-full"  
-                            />
-                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
-                        </div>            
-                    </div>
+        {#if $dotProperties.shape === 'dot'}
+            <div class="transition-all duration-500 ease-in-out">
+                <label for="radius" class="font-semibold">Radius:</label>
+                <div class = "flex flex-row items-center w-full mb-2 gap-2">
+                    <div class="relative w-full">
+                        <input
+                            id="radius"
+                            type="number"
+                            min="0"
+                            max="100"
+                            on:change={updateDotOnMmChange}
+                            bind:value={radiusMm}
+                            class="input pr-10 w-full"  
+                        />
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
+                    </div>            
                 </div>
-            {:else if $dotProperties.shape === 'stick'}
-                <div class="transition-all duration-500 ease-in-out" transition:slide>
-                    <label for="radius" class="font-semibold">Width:</label>
-                    <div class = "flex flex-row items-center w-full mb-2 gap-2">
-                        <div class="relative w-full">
-                            <input
-                                id="radius"
-                                type="number"
-                                min="0"
-                                max="100"
-                                on:change={updateDotOnPxhange}
-                                bind:value={widthPx}
-                                class="input pr-10 w-full"  
-                            />
-                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> px</span>
-                        </div>
-                        =
-                        <div class="relative w-full">
-                            <input
-                                id="radius"
-                                type="number"
-                                min="0"
-                                max="100"
-                                on:change={updateDotOnMmChange}
-                                bind:value={widthMm}
-                                class="input pr-10 w-full"  
-                            />
-                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
-                        </div>            
-                    </div>
-
-                    <label for="radius" class="font-semibold">Length:</label>
-                    <div class = "flex flex-row items-center w-full mb-2 gap-2">
-                        <div class="relative w-full">
-                            <input
-                                id="radius"
-                                type="number"
-                                min="0"
-                                max="100"
-                                on:change={updateDotOnPxhange}
-                                bind:value={heightPx}
-                                class="input pr-10 w-full"  
-                            />
-                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> px</span>
-                        </div>
-                        =
-                        <div class="relative w-full">
-                            <input
-                                id="radius"
-                                type="number"
-                                min="0"
-                                max="100"
-                                on:change={updateDotOnMmChange}
-                                bind:value={heightMm}
-                                class="input pr-10 w-full"  
-                            />
-                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
-                        </div>            
-                    </div>
-
+            </div>
+        {:else if $dotProperties.shape === 'stick'}
+            <div class="transition-all duration-500 ease-in-out">
+                <label for="radius" class="font-semibold">Width:</label>
+                <div class = "flex flex-row items-center w-full mb-2 gap-2">
+                    <div class="relative w-full">
+                        <input
+                            id="radius"
+                            type="number"
+                            min="0"
+                            max="100"
+                            on:change={updateDotOnMmChange}
+                            bind:value={widthMm}
+                            class="input pr-10 w-full"  
+                        />
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
+                    </div>            
                 </div>
-            {/if}
+
+                <label for="radius" class="font-semibold">Length:</label>
+                <div class = "flex flex-row items-center w-full mb-2 gap-2">
+                    <div class="relative w-full">
+                        <input
+                            id="radius"
+                            type="number"
+                            min="0"
+                            max="100"
+                            on:change={updateDotOnMmChange}
+                            bind:value={heightMm}
+                            class="input pr-10 w-full"  
+                        />
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
+                    </div>            
+                </div>
+
+            </div>
         {/if}
 
 
@@ -197,7 +141,7 @@
             <label for="colour" class="font-semibold">Colour:</label>
             <div class="grid grid-cols-[auto_1fr] gap-2 py-2">
                 <input id="colour" class="input" type="color" bind:value={$dotProperties.colour} on:input={updateDot} />
-                <input class="input" type="text" bind:value={$dotProperties.colour} readonly tabindex="-1" />
+                <input class="input" type="text" bind:value={$dotProperties.colour} on:input={updateDot} />
             </div>
         </div>
     </div>

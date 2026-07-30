@@ -1,4 +1,4 @@
-from .CameraSource import CameraSource, DummyCameraSource, MultiCameraSource
+from .CameraSource import CameraSource, MultiCameraSource
 from .OpenCVCameraSource import OpenCVCameraSource
 
 try:

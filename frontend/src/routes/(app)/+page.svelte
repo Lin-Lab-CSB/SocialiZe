@@ -27,6 +27,7 @@
 
 
     let stimulusType: string = "dot";
+    let trackingMode: "live" | "offline" = "live";
 
     let videoUpload: Writable<[string, boolean, string?, number?, string?]> =
         writable([
@@ -42,7 +43,6 @@
     let trackingStatus: string = "";
     let trackingRunning: boolean = false;
     let lastTrackingOutputFilename: string = "";
-    let offlineTrackingSource: "stimulus_video" | "separate_video" = "stimulus_video";
     let trackerAlgorithm: "will" | "pauline" = "will";
     let trackerParameterSet: "set1_sensitive" | "set2_balanced" | "set3_strict" = "set2_balanced";
     let trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
@@ -268,10 +268,7 @@
     }
 
     async function runOfflineTracking(): Promise<void> {
-        const videoFilename =
-            offlineTrackingSource === "stimulus_video"
-                ? $videoUpload[4]
-                : $offlineVideoUpload[4];
+        const videoFilename = $offlineVideoUpload[4];
         if (!videoFilename || trackingRunning) {
             return;
         }
@@ -336,10 +333,7 @@
     }
 
     $: trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
-    $: selectedTrackingFilename =
-        offlineTrackingSource === "stimulus_video"
-            ? $videoUpload[4]
-            : $offlineVideoUpload[4];
+    $: selectedTrackingFilename = $offlineVideoUpload[4];
 
     /**
      * Handle when the user uploads a CSV file of DLC data containing fish coordinates.
@@ -486,19 +480,45 @@
                         <UnitSetup class="border-none p-0.5" />
                     </svelte:fragment>
                 </AccordionItem>
-                <AccordionItem>
-                    <svelte:fragment slot="lead">
-                        <Icon icon="mdi:camera" class="w-6 h-6" />
-                    </svelte:fragment>
-                    <svelte:fragment slot="summary"
-                        >Camera Source</svelte:fragment
-                    >
-                    <svelte:fragment slot="content">
-                        <CameraSetup class="border-none p-0.5" />
-                    </svelte:fragment>
-                </AccordionItem>
             </Accordion>
         </div>
+
+        <div class="flex w-full px-4 mb-3 gap-2">
+            <button
+                type="button"
+                class={`flex-1 rounded-lg border px-3 py-2 font-semibold transition-colors ${
+                    trackingMode === "live"
+                        ? "bg-primary-500 border-primary-500 text-white"
+                        : "border-base-300 hover:bg-surface-200"
+                }`}
+                on:click={() => {
+                    trackingMode = "live";
+                }}
+            >
+                Live Tracking
+            </button>
+            <button
+                type="button"
+                class={`flex-1 rounded-lg border px-3 py-2 font-semibold transition-colors ${
+                    trackingMode === "offline"
+                        ? "bg-primary-500 border-primary-500 text-white"
+                        : "border-base-300 hover:bg-surface-200"
+                }`}
+                on:click={() => {
+                    trackingMode = "offline";
+                }}
+            >
+                Offline Tracking
+            </button>
+        </div>
+
+        {#if trackingMode === "live"}
+        <div class="flex flex-row items-center w-full mb-2 px-4">
+            <Icon icon="mdi:camera" class="w-6 h-6" />
+            <h2 class="text-2xl font-semibold ml-2">Camera Source</h2>
+        </div>
+
+        <CameraSetup class="border-none p-0.5 w-full" />
 
         <div class="flex flex-row items-center w-full mb-2 px-4">
             {#if stimulusType === "dot"}
@@ -541,7 +561,7 @@
         {#if stimulusType === "dot"}
             <!-- Configure Dot Stimulus -->
             <Accordion>
-                <AccordionItem open>
+                <AccordionItem>
                     <svelte:fragment slot="lead">
                         <Icon icon="lets-icons:bubble" class="w-6 h-6" />
                     </svelte:fragment>
@@ -567,7 +587,7 @@
         {:else if stimulusType === "video"}
             <!-- Upload Video Stimulus -->
             <Accordion>
-                <AccordionItem open>
+                <AccordionItem>
                     <svelte:fragment slot="lead">
                         <Icon icon="mdi:video" class="w-6 h-6" />
                     </svelte:fragment>
@@ -677,108 +697,141 @@
                         </p>
                     </svelte:fragment>
                 </AccordionItem>
+            </Accordion>
+        {:else if stimulusType === "file"}
+            <!-- Upload File Stimulus -->
+            <Accordion>
                 <AccordionItem>
                     <svelte:fragment slot="lead">
-                        <Icon icon="mdi:chart-timeline-variant" class="w-6 h-6" />
+                        <Icon icon="mdi:file" class="w-6 h-6" />
+                    </svelte:fragment>
+                    <svelte:fragment slot="summary">File Configuration</svelte:fragment
+                    >
+                    <svelte:fragment slot="content">
+                        <FileUpload />
+                    </svelte:fragment>
+                </AccordionItem>
+            </Accordion>
+        {/if}
+
+        <div class="flex flex-row items-center w-full mt-3 mb-2 px-4">
+            <Icon icon="mdi:record-rec" class="w-6 h-6" />
+            <h2 class="text-2xl font-semibold ml-2">Recording Configuration</h2>
+        </div>
+
+        <RecordingSetup
+            class="border-none p-0.5 w-full"
+            windowType={stimulusType}
+            videoFilename={
+                stimulusType === "video" && $videoUpload[4]
+                    ? $videoUpload[4]
+                    : "/uploads/video.mp4"
+            }
+        />
+        {:else}
+            <div class="flex flex-row items-center w-full mb-2 px-4">
+                <Icon icon="mdi:chart-timeline-variant" class="w-6 h-6" />
+                <h2 class="text-2xl font-semibold ml-2">Offline Tracking</h2>
+            </div>
+
+            <Accordion>
+                <AccordionItem open>
+                    <svelte:fragment slot="lead">
+                        <Icon icon="mdi:video" class="w-6 h-6" />
                     </svelte:fragment>
                     <svelte:fragment slot="summary"
-                        >Offline Tracking</svelte:fragment
+                        >Video Upload</svelte:fragment
                     >
                     <svelte:fragment slot="content">
                         <div class="w-full rounded-lg border border-base-300 p-3 text-left">
                             <div class="flex flex-col gap-2">
-                                <label class="flex flex-col text-sm">
-                                    Offline tracking source
-                                    <select class="select select-sm" bind:value={offlineTrackingSource}>
-                                        <option value="stimulus_video">Use stimulation video</option>
-                                        <option value="separate_video">Upload separate tracking video</option>
-                                    </select>
-                                </label>
-
-                                {#if offlineTrackingSource === "separate_video"}
-                                    <label
-                                        class="{$offlineVideoUpload[1]
-                                            ? 'bg-gray-800'
-                                            : ''} flex flex-col items-center justify-center h-48 w-full border-2 border-dashed border-gray-400 rounded-xl hover:cursor-pointer hover:bg-gray-800"
-                                        on:dragover={(event) => {
-                                            event.preventDefault();
-                                            $offlineVideoUpload[1] = true;
-                                            $offlineVideoUpload[0] = "File can be dropped here!";
-                                        }}
-                                        on:drop={(event) => {
-                                            event.preventDefault();
-                                            const file = event.dataTransfer.files[0];
-                                            if (file && isLikelyVideoFile(file)) {
-                                                handleVideoUpload(file, "offline");
-                                            } else if (file) {
-                                                $offlineVideoUpload[0] = "Dropped file is not recognized as a video.";
-                                                $offlineVideoUpload[1] = false;
-                                            }
-                                            $offlineVideoUpload[0] = "File dropped!";
-                                        }}
-                                        on:dragleave={() => {
+                                <label
+                                    class="{$offlineVideoUpload[1]
+                                        ? 'bg-gray-800'
+                                        : ''} flex flex-col items-center justify-center h-64 w-full border-2 border-dashed border-gray-400 rounded-xl hover:cursor-pointer hover:bg-gray-800"
+                                    on:dragover={(event) => {
+                                        event.preventDefault();
+                                        $offlineVideoUpload[1] = true;
+                                        $offlineVideoUpload[0] = "File can be dropped here!";
+                                    }}
+                                    on:drop={(event) => {
+                                        event.preventDefault();
+                                        const file = event.dataTransfer.files[0];
+                                        if (file && isLikelyVideoFile(file)) {
+                                            handleVideoUpload(file, "offline");
+                                        } else if (file) {
+                                            $offlineVideoUpload[0] = "Dropped file is not recognized as a video.";
                                             $offlineVideoUpload[1] = false;
-                                            $offlineVideoUpload[0] =
-                                                "Drag and drop a video here or click to upload.";
-                                        }}
-                                    >
-                                        {#if $offlineVideoUpload[2]}
-                                            <div
-                                                class="flex flex-col items-center justify-center space-y-2 m-2"
-                                            >
-                                                <Icon icon="mdi:video" class="w-12 h-12" />
-                                                <div
-                                                    class="flex flex-col items-center justify-center space-y-2"
-                                                >
-                                                    <p class="text-gray-400">
-                                                        {$offlineVideoUpload[2].split("/").pop()}
-                                                    </p>
-                                                    <p class="text-gray-400">
-                                                        {new Intl.NumberFormat("en-US", {
-                                                            style: "decimal",
-                                                        }).format(
-                                                            $offlineVideoUpload[3] / 1024 / 1024,
-                                                        )}{" "}
-                                                        MB
-                                                    </p>
-                                                </div>
-                                                <div class="flex flex-row w-full space-x-2">
-                                                    <button
-                                                        class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded w-full mb-2"
-                                                        on:click|stopPropagation={resetOfflineUpload}
-                                                    >
-                                                        Reset
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        {:else}
+                                        }
+
+                                        $offlineVideoUpload[0] = "File dropped!";
+                                    }}
+                                    on:dragleave={() => {
+                                        $offlineVideoUpload[1] = false;
+                                        $offlineVideoUpload[0] =
+                                            "Drag and drop a video here or click to upload.";
+                                    }}
+                                >
+                                    {#if $offlineVideoUpload[2]}
+                                        <div
+                                            class="flex flex-col items-center justify-center space-y-2 m-2"
+                                        >
+                                            <Icon icon="mdi:video" class="w-12 h-12" />
                                             <div
                                                 class="flex flex-col items-center justify-center space-y-2"
                                             >
-                                                <Icon icon="mdi:video" class="w-12 h-12" />
                                                 <p class="text-gray-400">
-                                                    {$offlineVideoUpload[0]}
+                                                    {$offlineVideoUpload[2].split("/").pop()}
                                                 </p>
-                                                <button
-                                                    type="button"
-                                                    class="btn variant-filled-secondary"
-                                                    on:click|preventDefault|stopPropagation={() => {
-                                                        offlineVideoFileInput?.click();
-                                                    }}
-                                                >
-                                                    Choose Tracking Video
-                                                </button>
-                                                <input
-                                                    type="file"
-                                                    accept="video/*"
-                                                    class="hidden"
-                                                    bind:this={offlineVideoFileInput}
-                                                    on:change={onOfflineVideoInputChange}
-                                                />
+                                                <p class="text-gray-400">
+                                                    {new Intl.NumberFormat("en-US", {
+                                                        style: "decimal",
+                                                    }).format(
+                                                        $offlineVideoUpload[3] / 1024 / 1024,
+                                                    )}{" "}
+                                                    MB
+                                                </p>
                                             </div>
-                                        {/if}
-                                    </label>
-                                {/if}
+                                            <div class="flex flex-row w-full space-x-2">
+                                                <button
+                                                    class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded w-full mb-2"
+                                                    on:click|stopPropagation={resetOfflineUpload}
+                                                >
+                                                    Reset
+                                                </button>
+                                            </div>
+                                        </div>
+                                    {:else}
+                                        <div
+                                            class="flex flex-col items-center justify-center space-y-2"
+                                        >
+                                            <Icon icon="mdi:video" class="w-12 h-12" />
+                                            <p class="text-gray-400">
+                                                {$offlineVideoUpload[0]}
+                                            </p>
+                                            <button
+                                                type="button"
+                                                class="btn variant-filled-secondary"
+                                                on:click|preventDefault|stopPropagation={() => {
+                                                    offlineVideoFileInput?.click();
+                                                }}
+                                            >
+                                                Choose Video
+                                            </button>
+                                            <input
+                                                type="file"
+                                                accept="video/*"
+                                                class="hidden"
+                                                bind:this={offlineVideoFileInput}
+                                                on:change={onOfflineVideoInputChange}
+                                            />
+                                        </div>
+                                    {/if}
+                                </label>
+
+                                <p class="mt-3 text-sm text-gray-400">
+                                    This upload is used as the video source for offline tracking.
+                                </p>
 
                                 <label class="flex flex-col text-sm">
                                     Tracking algorithm
@@ -814,7 +867,7 @@
                                 </button>
 
                                 {#if !selectedTrackingFilename}
-                                    <p class="text-sm text-gray-400">Upload a video for the selected offline tracking source.</p>
+                                    <p class="text-sm text-gray-400">Upload a video to run offline tracking.</p>
                                 {/if}
 
                                 {#if trackingStatus}
@@ -825,112 +878,56 @@
                     </svelte:fragment>
                 </AccordionItem>
             </Accordion>
-        {:else if stimulusType === "file"}
-            <!-- Upload File Stimulus -->
-            <Accordion>
-                <AccordionItem open>
-                    <svelte:fragment slot="lead">
-                        <Icon icon="lets-icons:bubble" class="w-6 h-6" />
-                    </svelte:fragment>
-                    <svelte:fragment slot="summary"
-                        >Dot Configuration</svelte:fragment
-                    >
-                    <svelte:fragment slot="content">
-                        <DotSetup class="border-none p-0.5" />
-                    </svelte:fragment>
-                </AccordionItem>
-                <AccordionItem>
-                    <svelte:fragment slot="lead">
-                        <Icon icon="iconoir:path-arrow" class="w-6 h-6" />
-                    </svelte:fragment>
-                    <svelte:fragment slot="summary"
-                        >Path Configuration</svelte:fragment
-                    >
-                    <svelte:fragment slot="content">
-                        <PathSetup class="border-none p-0.5"/>
-                    </svelte:fragment>
-                </AccordionItem>
-                <AccordionItem open>
-                    <svelte:fragment slot="lead">
-                        <Icon icon="mdi:file" class="w-6 h-6" />
-                    </svelte:fragment>
-                    <svelte:fragment slot="summary">File Upload</svelte:fragment
-                    >
-                    <svelte:fragment slot="content">
-                        <FileUpload />
-                    </svelte:fragment>
-                </AccordionItem>
-                <AccordionItem>
-                    <svelte:fragment slot="lead">
-                        <Icon icon="iconoir:path-arrow" class="w-6 h-6" />
-                    </svelte:fragment>
-                    <svelte:fragment slot="summary"
-                        >Path Configuration</svelte:fragment
-                    >
-                    <svelte:fragment slot="content">
-                        <div class="flex flex-col my-2">
-                            <label for="pathHistory">Path History:</label>
-                            <SlideToggle name="slide" bind:checked={$dotProperties.test.history} />
-                        </div>
-                    </svelte:fragment>
-                </AccordionItem>
-            </Accordion>
         {/if}
-
-        <div class="flex flex-row items-center w-full mt-3 mb-2 px-4">
-            <Icon icon="mdi:record-rec" class="w-6 h-6" />
-            <h2 class="text-2xl font-semibold ml-2">Recording Configuration</h2>
-        </div>
-
-        <RecordingSetup
-            class="border-none p-0.5 w-full"
-            windowType={stimulusType}
-            videoFilename={
-                stimulusType === "video" && $videoUpload[4]
-                    ? $videoUpload[4]
-                    : "/uploads/video.mp4"
-            }
-        />
     </div>
 
     <div class="flex flex-col col-span-2">
-        <div class="flex-1 grid grid-cols-2 col-span-2 gap-2 -mt-2">
-            <CameraView
-                class="my-2 border-2 rounded-xl w-full aspect-square col-start-1"
-            />
-            {#if stimulusType === "dot"}
-                <!-- <PreviewPanel
-                    class="my-2 border-2 rounded-xl w-full aspect-square col-start-2"
-                /> -->
-                <ManualDotPreview class="my-2 border-2 rounded-xl w-full aspect-square col-start-2" />
-            {:else if stimulusType === "video"}
-                <div
-                    class="my-2 border-2 rounded-xl w-full flex aspect-square col-start-2"
-                >
-                    <video
-                        controls
-                        width="100%"
-                        height="auto"
-                        class="rounded-xl mt-2"
-                        bind:this={videoPreview}
+        {#if trackingMode === "live"}
+            <div class="flex-1 grid grid-cols-2 col-span-2 gap-2 -mt-2">
+                <CameraView
+                    class="my-2 border-2 rounded-xl w-full aspect-square col-start-1"
+                />
+                {#if stimulusType === "dot"}
+                    <!-- <PreviewPanel
+                        class="my-2 border-2 rounded-xl w-full aspect-square col-start-2"
+                    /> -->
+                    <ManualDotPreview class="my-2 border-2 rounded-xl w-full aspect-square col-start-2" />
+                {:else if stimulusType === "video"}
+                    <div
+                        class="my-2 border-2 rounded-xl w-full flex aspect-square col-start-2"
                     >
-                        <track kind="captions" />
-                    </video>
-                </div>
-            {:else if stimulusType === "file"}
-                <DotPreview />
-            {/if}
-        </div>
+                        <video
+                            controls
+                            width="100%"
+                            height="auto"
+                            class="rounded-xl mt-2"
+                            bind:this={videoPreview}
+                        >
+                            <track kind="captions" />
+                        </video>
+                    </div>
+                {:else if stimulusType === "file"}
+                    <DotPreview />
+                {/if}
+            </div>
 
-        <div class="w-full h-full col-span-2">
-            {#if stimulusType === "dot" || stimulusType === "file"}
-                <!-- Statistics -->
-                <div class="w-1/2 mr-1 p-2 items-center flex">
-                    <DotStatistics />
-                </div>
-            {/if}
-            <!-- Buttons -->
-            <!-- <div class="border-2 rounded-xl w-1/2 ml-1"></div> -->
-        </div>
+            <div class="w-full h-full col-span-2">
+                {#if stimulusType === "dot" || stimulusType === "file"}
+                    <!-- Statistics -->
+                    <div class="w-1/2 mr-1 p-2 items-center flex">
+                        <DotStatistics />
+                    </div>
+                {/if}
+                <!-- Buttons -->
+                <!-- <div class="border-2 rounded-xl w-1/2 ml-1"></div> -->
+            </div>
+        {:else}
+            <div class="my-2 border-2 rounded-xl w-full p-6">
+                <h3 class="text-xl font-semibold">Offline Tracking</h3>
+                <p class="text-gray-400 mt-2">
+                    Upload a recorded video from the Offline Tracking tab on the left and run tracking.
+                </p>
+            </div>
+        {/if}
     </div>
 </div>

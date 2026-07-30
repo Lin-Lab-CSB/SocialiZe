@@ -13,6 +13,7 @@
     let trackingVisible = false;
     let frameWidth = 1920;
     let frameHeight = 1200;
+    let cameraSwitchToken = 0;
 
     /**
      * Establishes a WebSocket connection and sets up event listeners.
@@ -169,30 +170,22 @@
      * @param intervalMs poll interval
      * @returns {Promise<boolean>} true if ready, false on timeout
      */
-    function setCameraSource(): void {
-        console.log(`camChoice (calling set enpoint): ${$camChoice}`)
-        // set new camera source
-        fetch(`${API_BASE_URL}/api/camera/set`, {
+    async function setCameraSource(device: string): Promise<void> {
+        console.log(`camChoice (calling set endpoint): ${device}`);
+        const response = await fetch(`${API_BASE_URL}/api/camera/set`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
                 "Access-Control-Allow-Origin": "*",
 
             },
-            body: JSON.stringify({device: $camChoice}),
-        })
-        .then((response) => {
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-        })
-        .catch((error) => {
-            console.error(
-                "There was a problem with camera setting: ",
-                error,
-            );
+            body: JSON.stringify({ device }),
         });
-        };
+
+        if (!response.ok) {
+            throw new Error(`Failed to set camera source (HTTP ${response.status})`);
+        }
+    }
 
     /**
      * Poll the backend readiness endpoint until camera is set or timeout.
@@ -200,27 +193,15 @@
      * @param intervalMs poll interval
      * @returns {Promise<boolean>} true if ready, false on timeout
      */
-    function closeCameraSource(): void {
-        // close potential existing camera feed
-        fetch(`${API_BASE_URL}/api/camera/close`, {
+    async function closeCameraSource(): Promise<void> {
+        const response = await fetch(`${API_BASE_URL}/api/camera/close`, {
             method: "POST",
-            // headers: {
-            //     "Content-Type": "application/json",
-            // },
-            // body: JSON.stringify({"device": Number(e.target.value)}),
-        })
-        .then((response) => {
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-        })
-        .catch((error) => {
-            console.error(
-                "There was a problem with camera closing: ",
-                error,
-            );
         });
-    };
+
+        if (!response.ok) {
+            throw new Error(`Failed to close camera source (HTTP ${response.status})`);
+        }
+    }
 
 
     $: {
@@ -234,14 +215,37 @@
     $: if ($camChoice !== "-1") {
         // Wait for backend camera readiness before opening websocket
         (async () => {
-            closeCameraSource();
-            cleanupWebSocket();  // Clean up any existing connection
-            setCameraSource();
-            
+            const currentToken = ++cameraSwitchToken;
+            const selectedDevice = $camChoice;
+
+            cleanupWebSocket();
+
+            try {
+                await closeCameraSource();
+            } catch (error) {
+                console.warn("Camera close before switch failed:", error);
+            }
+
+            try {
+                await setCameraSource(selectedDevice);
+            } catch (error) {
+                console.error("Camera source set failed:", error);
+                return;
+            }
+
+            if (currentToken !== cameraSwitchToken) {
+                return;
+            }
+
             const ready = await waitForCameraReady(20000, 500); // 20s timeout
             if (!ready) {
-                console.warn('Camera not ready after timeout — attempting websocket anyway');
+                console.warn("Camera not ready after timeout; websocket will still try to connect.");
             }
+
+            if (currentToken !== cameraSwitchToken) {
+                return;
+            }
+
             await setupWebSocket();
         })();
 
