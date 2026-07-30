@@ -537,6 +537,7 @@
                 File
             </RadioItem>
         </RadioGroup>
+
         {#if stimulusType === "dot"}
             <!-- Configure Dot Stimulus -->
             <Accordion>
@@ -560,20 +561,6 @@
                     >
                     <svelte:fragment slot="content">
                         <PathSetup class="border-none p-0.5" showAll/>
-                    </svelte:fragment>
-                </AccordionItem>
-                <AccordionItem>
-                    <svelte:fragment slot="lead">
-                        <Icon icon="mdi:record-rec" class="w-6 h-6" />
-                    </svelte:fragment>
-                    <svelte:fragment slot="summary"
-                        >Recording Configuration</svelte:fragment
-                    >
-                    <svelte:fragment slot="content">
-                        <RecordingSetup
-                            class="border-none p-0.5"
-                            windowType={"dot"}
-                        />
                     </svelte:fragment>
                 </AccordionItem>
             </Accordion>
@@ -837,21 +824,6 @@
                         </div>
                     </svelte:fragment>
                 </AccordionItem>
-                <AccordionItem>
-                    <svelte:fragment slot="lead">
-                        <Icon icon="mdi:record-rec" class="w-6 h-6" />
-                    </svelte:fragment>
-                    <svelte:fragment slot="summary"
-                        >Recording Configuration</svelte:fragment
-                    >
-                    <svelte:fragment slot="content">
-                        <RecordingSetup
-                            class="border-none p-0.5"
-                            windowType={"video"}
-                            videoFilename={$videoUpload[4]}
-                        />
-                    </svelte:fragment>
-                </AccordionItem>
             </Accordion>
         {:else if stimulusType === "file"}
             <!-- Upload File Stimulus -->
@@ -902,22 +874,23 @@
                         </div>
                     </svelte:fragment>
                 </AccordionItem>
-                <AccordionItem>
-                    <svelte:fragment slot="lead">
-                        <Icon icon="mdi:record-rec" class="w-6 h-6" />
-                    </svelte:fragment>
-                    <svelte:fragment slot="summary"
-                        >Recording Configuration</svelte:fragment
-                    >
-                    <svelte:fragment slot="content">
-                        <RecordingSetup
-                            class="border-none p-0.5"
-                            windowType={"file"}
-                        />
-                    </svelte:fragment>
-                </AccordionItem>
             </Accordion>
         {/if}
+
+        <div class="flex flex-row items-center w-full mt-3 mb-2 px-4">
+            <Icon icon="mdi:record-rec" class="w-6 h-6" />
+            <h2 class="text-2xl font-semibold ml-2">Recording Configuration</h2>
+        </div>
+
+        <RecordingSetup
+            class="border-none p-0.5 w-full"
+            windowType={stimulusType}
+            videoFilename={
+                stimulusType === "video" && $videoUpload[4]
+                    ? $videoUpload[4]
+                    : "/uploads/video.mp4"
+            }
+        />
     </div>
 
     <div class="flex flex-col col-span-2">

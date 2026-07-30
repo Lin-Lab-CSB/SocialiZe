@@ -9,6 +9,7 @@
     import { writable, type Writable } from "svelte/store";
     import Icon from "@iconify/svelte";
     import { onMount } from "svelte";
+    import { Accordion, AccordionItem } from "@skeletonlabs/skeleton";
     import { recordingStatus } from "$lib/stores/statusStore";
     import { isPathReset } from "$lib/stores/dotState";
 
@@ -428,184 +429,202 @@
 >
     <!-- Settings -->
     <div class="flex flex-col px-4 py-2 justify-center w-full">
-        <div class="flex flex-col my-2">
-            <label for="recordingsDir">Recordings Directory:</label>
-            <input
-                id="recordingsDir"
-                type="text"
-                class="input"
-                bind:value={$directoryName}
-                on:input={onDirectoryInput}
-            />
-        </div>
+        <Accordion>
+            <AccordionItem open>
+                <svelte:fragment slot="lead">
+                    <Icon icon="mdi:movie-open-cog" class="w-6 h-6" />
+                </svelte:fragment>
+                <svelte:fragment slot="summary">Recording Details</svelte:fragment>
+                <svelte:fragment slot="content">
+                    <div class="flex flex-col my-2">
+                        <label for="recordingsDir">Recordings Directory:</label>
+                        <input
+                            id="recordingsDir"
+                            type="text"
+                            class="input"
+                            bind:value={$directoryName}
+                            on:input={onDirectoryInput}
+                        />
+                    </div>
 
-        <div class="flex flex-col my-2">
-            <label for="recordingName">Recording Name:</label>
-            <input
-                id="recordingName"
-                type="text"
-                class="input"
-                bind:value={$recordingName}
-                on:input={onRecordingNameInput}
-            />
-        </div>
+                    <div class="flex flex-col my-2">
+                        <label for="recordingName">Recording Name:</label>
+                        <input
+                            id="recordingName"
+                            type="text"
+                            class="input"
+                            bind:value={$recordingName}
+                            on:input={onRecordingNameInput}
+                        />
+                    </div>
 
-        <div class="flex flex-col my-2">
-            <label for="recordingDuration">Recording Duration (seconds):</label>
-            <input
-                id="recordingDuration"
-                type="number"
-                class="input"
-                bind:value={recordingDuration}
-                min="0"
-            />
-        </div>
+                    <div class="flex flex-col my-2">
+                        <label for="recordingDuration">Recording Duration (seconds):</label>
+                        <input
+                            id="recordingDuration"
+                            type="number"
+                            class="input"
+                            bind:value={recordingDuration}
+                            min="0"
+                        />
+                    </div>
 
-        <!-- <div class="flex flex-col my-2">
-            <label for="adaptation">Adaptation Duration (seconds):</label>
-            <input
-                id="adaptation"
-                type="number"
-                class="input"
-                bind:value={adaptationDuration}
-                min="0"
-            />
-        </div> -->
+                    <!-- <div class="flex flex-col my-2">
+                        <label for="adaptation">Adaptation Duration (seconds):</label>
+                        <input
+                            id="adaptation"
+                            type="number"
+                            class="input"
+                            bind:value={adaptationDuration}
+                            min="0"
+                        />
+                    </div> -->
 
-        <div class="flex flex-col my-2">
-            <label for="stimulusDelay">Stimulus Delay (seconds):</label>
-            <input
-                id="stimulusDelay"
-                type="number"
-                class="input"
-                bind:value={stimulusDelay}
-                min="0"
-            />
-        </div>
+                    <div class="flex flex-col my-2">
+                        <label for="stimulusDelay">Stimulus Delay (seconds):</label>
+                        <input
+                            id="stimulusDelay"
+                            type="number"
+                            class="input"
+                            bind:value={stimulusDelay}
+                            min="0"
+                        />
+                    </div>
 
-        <div class="flex flex-col my-2">
-            <label for="projectName">Project Name:</label>
-            <input
-                id="projectName"
-                type="text"
-                class="input"
-                bind:value={projectName}
-            />
-        </div>
+                    <div class="flex flex-col my-2">
+                        <label for="projectName">Project Name:</label>
+                        <input
+                            id="projectName"
+                            type="text"
+                            class="input"
+                            bind:value={projectName}
+                        />
+                    </div>
 
-        <div class="flex flex-col my-2">
-            <label for="experimenterName">Experimenter Name:</label>
-            <input
-                id="experimenterName"
-                type="text"
-                class="input"
-                bind:value={$experimenterName}
-            />
-        </div>
+                    <div class="flex flex-col my-2">
+                        <label for="experimenterName">Experimenter Name:</label>
+                        <input
+                            id="experimenterName"
+                            type="text"
+                            class="input"
+                            bind:value={$experimenterName}
+                        />
+                    </div>
 
-        <div class="flex flex-col my-2">
-            <label for="description">Short Description:</label>
-            <input
-                id="description"
-                type="text"
-                class="input"
-                bind:value={description}
-            />
-        </div>
+                    <div class="flex flex-col my-2">
+                        <label for="description">Short Description:</label>
+                        <input
+                            id="description"
+                            type="text"
+                            class="input"
+                            bind:value={description}
+                        />
+                    </div>
+                </svelte:fragment>
+            </AccordionItem>
 
-        <div class="flex flex-col my-2">
-            <label for="trackingEnabled">Tracking:</label>
-            <select id="trackingEnabled" class="select" bind:value={trackingEnabled}>
-                <option value={true}>Enabled</option>
-                <option value={false}>Disabled</option>
-            </select>
-        </div>
-
-        <div class="flex flex-col my-2">
-            <label for="trackerAlgorithm">Tracking Algorithm:</label>
-            <select id="trackerAlgorithm" class="select" bind:value={trackerAlgorithm}>
-                <option value="will">Will</option>
-                <option value="pauline">Pauline</option>
-            </select>
-        </div>
-
-        <div class="flex flex-col my-2">
-            <label for="trackerParameterSet">Tracker Preset:</label>
-            <select id="trackerParameterSet" class="select" bind:value={trackerParameterSet}>
-                <option value="set1_sensitive">set1_sensitive</option>
-                <option value="set2_balanced">set2_balanced</option>
-                <option value="set3_strict">set3_strict</option>
-            </select>
-        </div>
-
-        {#if trackerAlgorithm === "will"}
-            <div class="mt-2 rounded-lg border border-base-300 p-3">
-                <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide">Will parameters</h3>
-                <div class="grid grid-cols-1 gap-2">
-                    <label class="flex flex-col text-sm">
-                        Threshold value
-                        <input class="input input-sm" type="number" bind:value={trackerParams.thresholdValue} min="0" />
-                    </label>
-                    <label class="flex flex-col text-sm">
-                        Min area
-                        <input class="input input-sm" type="number" bind:value={trackerParams.minArea} min="0" />
-                    </label>
-                    <label class="flex flex-col text-sm">
-                        Max area
-                        <input class="input input-sm" type="number" bind:value={trackerParams.maxArea} min="0" />
-                    </label>
-                    <label class="flex flex-col text-sm">
-                        Max jump
-                        <input class="input input-sm" type="number" bind:value={trackerParams.maxJump} min="0" />
-                    </label>
-                    <label class="flex flex-col text-sm">
-                        Hold frames
-                        <input class="input input-sm" type="number" bind:value={trackerParams.holdFrames} min="0" />
-                    </label>
-                    <label class="flex flex-col text-sm">
-                        Background frames
-                        <input class="input input-sm" type="number" bind:value={trackerParams.numBgFrames} min="1" />
-                    </label>
-                    <label class="flex flex-col text-sm">
-                        Kernel size
-                        <input class="input input-sm" type="number" bind:value={trackerParams.kernelSize} min="1" />
-                    </label>
-                </div>
-            </div>
-        {:else}
-            <div class="mt-2 rounded-lg border border-base-300 p-3">
-                <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide">Pauline parameters</h3>
-                <div class="grid grid-cols-1 gap-2">
-                    <label class="flex flex-col text-sm">
-                        MOG2 history
-                        <input class="input input-sm" type="number" bind:value={trackerParams.mog2History} min="1" />
-                    </label>
-                    <label class="flex flex-col text-sm">
-                        MOG2 threshold
-                        <input class="input input-sm" type="number" bind:value={trackerParams.mog2Threshold} min="0" />
-                    </label>
-                    <label class="flex flex-col text-sm">
-                        Min area
-                        <input class="input input-sm" type="number" bind:value={trackerParams.minArea} min="0" />
-                    </label>
-                    <label class="flex flex-col text-sm">
-                        Max area
-                        <input class="input input-sm" type="number" bind:value={trackerParams.maxArea} min="0" />
-                    </label>
-                    <label class="flex flex-col text-sm">
-                        Max jump
-                        <input class="input input-sm" type="number" bind:value={trackerParams.maxJump} min="0" />
-                    </label>
-                    <label class="flex flex-col text-sm">
-                        Detect shadows
-                        <select class="select select-sm" bind:value={trackerParams.detectShadows}>
+            <AccordionItem>
+                <svelte:fragment slot="lead">
+                    <Icon icon="mdi:chart-timeline-variant" class="w-6 h-6" />
+                </svelte:fragment>
+                <svelte:fragment slot="summary">Tracking Configuration</svelte:fragment>
+                <svelte:fragment slot="content">
+                    <div class="flex flex-col my-2">
+                        <label for="trackingEnabled">Tracking:</label>
+                        <select id="trackingEnabled" class="select" bind:value={trackingEnabled}>
                             <option value={true}>Enabled</option>
                             <option value={false}>Disabled</option>
                         </select>
-                    </label>
-                </div>
-            </div>
-        {/if}
+                    </div>
+
+                    <div class="flex flex-col my-2">
+                        <label for="trackerAlgorithm">Tracking Algorithm:</label>
+                        <select id="trackerAlgorithm" class="select" bind:value={trackerAlgorithm}>
+                            <option value="will">Will</option>
+                            <option value="pauline">Pauline</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-col my-2">
+                        <label for="trackerParameterSet">Tracker Preset:</label>
+                        <select id="trackerParameterSet" class="select" bind:value={trackerParameterSet}>
+                            <option value="set1_sensitive">set1_sensitive</option>
+                            <option value="set2_balanced">set2_balanced</option>
+                            <option value="set3_strict">set3_strict</option>
+                        </select>
+                    </div>
+
+                    {#if trackerAlgorithm === "will"}
+                        <div class="mt-2 rounded-lg border border-base-300 p-3">
+                            <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide">Will parameters</h3>
+                            <div class="grid grid-cols-1 gap-2">
+                                <label class="flex flex-col text-sm">
+                                    Threshold value
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.thresholdValue} min="0" />
+                                </label>
+                                <label class="flex flex-col text-sm">
+                                    Min area
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.minArea} min="0" />
+                                </label>
+                                <label class="flex flex-col text-sm">
+                                    Max area
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.maxArea} min="0" />
+                                </label>
+                                <label class="flex flex-col text-sm">
+                                    Max jump
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.maxJump} min="0" />
+                                </label>
+                                <label class="flex flex-col text-sm">
+                                    Hold frames
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.holdFrames} min="0" />
+                                </label>
+                                <label class="flex flex-col text-sm">
+                                    Background frames
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.numBgFrames} min="1" />
+                                </label>
+                                <label class="flex flex-col text-sm">
+                                    Kernel size
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.kernelSize} min="1" />
+                                </label>
+                            </div>
+                        </div>
+                    {:else}
+                        <div class="mt-2 rounded-lg border border-base-300 p-3">
+                            <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide">Pauline parameters</h3>
+                            <div class="grid grid-cols-1 gap-2">
+                                <label class="flex flex-col text-sm">
+                                    MOG2 history
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.mog2History} min="1" />
+                                </label>
+                                <label class="flex flex-col text-sm">
+                                    MOG2 threshold
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.mog2Threshold} min="0" />
+                                </label>
+                                <label class="flex flex-col text-sm">
+                                    Min area
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.minArea} min="0" />
+                                </label>
+                                <label class="flex flex-col text-sm">
+                                    Max area
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.maxArea} min="0" />
+                                </label>
+                                <label class="flex flex-col text-sm">
+                                    Max jump
+                                    <input class="input input-sm" type="number" bind:value={trackerParams.maxJump} min="0" />
+                                </label>
+                                <label class="flex flex-col text-sm">
+                                    Detect shadows
+                                    <select class="select select-sm" bind:value={trackerParams.detectShadows}>
+                                        <option value={true}>Enabled</option>
+                                        <option value={false}>Disabled</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
+                    {/if}
+                </svelte:fragment>
+            </AccordionItem>
+        </Accordion>
     </div>
 
     <!-- Buttons -->
