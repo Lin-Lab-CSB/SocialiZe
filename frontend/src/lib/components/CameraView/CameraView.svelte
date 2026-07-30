@@ -258,13 +258,19 @@
 </script>
 
 <div class="w-full h-auto flex items-center justify-center {$$props.class}">
-    <div class="relative w-full max-w-5xl">
-        <img src={videoStreamUrl} alt="Live Video Feed" class="block w-full h-auto" />
-        {#if trackingVisible}
-            <div
-                class="pointer-events-none absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-red-500 shadow-lg"
-                style={`left: ${(Math.max(0, Math.min(1, $positionData.x / frameWidth))) * 100}%; top: ${(Math.max(0, Math.min(1, $positionData.y / frameHeight))) * 100}%;`}
-            />
-        {/if}
-    </div>
+    {#if $camChoice === "-1"}
+        <div class="w-full h-full flex items-center justify-center aspect-square">
+            <p class="text-surface-400 text-sm">Please select a camera source</p>
+        </div>
+    {:else}
+        <div class="relative w-full max-w-5xl">
+            <img src={videoStreamUrl} alt="Live Video Feed" class="block w-full h-auto" />
+            {#if trackingVisible}
+                <div
+                    class="pointer-events-none absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-red-500 shadow-lg"
+                    style={`left: ${(Math.max(0, Math.min(1, $positionData.x / frameWidth))) * 100}%; top: ${(Math.max(0, Math.min(1, $positionData.y / frameHeight))) * 100}%;`}
+                />
+            {/if}
+        </div>
+    {/if}
 </div>
