@@ -1,13 +1,15 @@
 <script lang="ts">
 
     import { dotProperties } from "$lib/stores/dotTestStore";
-    import Icon from "@iconify/svelte";
     import { onMount } from "svelte";
     import { writable, type Writable } from "svelte/store";
 
 
-    const dotSize: Writable<number> = writable(0);
     const remainingTime: Writable<number> = writable(0);
+    let isActive = false;
+    let isDelay  = false;
+    $: isActive = remainingTimeCaption === "Active";
+    $: isDelay  = remainingTimeCaption === "Delay";
     const timeCaption: string[] = [
         "Delay",
         "Active",
@@ -48,7 +50,7 @@
                     }
                 }, 1000);
             } else if (event.data.type === "DOT_SIZE") {
-                $dotSize = event.data.size
+                // DOT_SIZE messages ignored — field removed
             }
         }
 
@@ -62,65 +64,33 @@
 
 
 <div class="w-full">
-    <h1 class="text-2xl font-semibold mb-2">
-        Trial Information
-    </h1>
+    <div class="flex items-center gap-3 px-4 py-3 rounded-xl border border-surface-300-600-token bg-surface-100-800-token">
+        <!-- Pulsing status dot -->
+        <span class="relative flex h-3 w-3 shrink-0">
+            {#if isActive}
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+            {:else if isDelay}
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-amber-500"></span>
+            {:else}
+                <span class="relative inline-flex rounded-full h-3 w-3 bg-surface-400"></span>
+            {/if}
+        </span>
 
-    <div class="grid grid-cols-3 justify-center items-center">
+        <!-- Label -->
+        <span class="text-sm font-semibold uppercase tracking-wide w-20 shrink-0
+            {isActive ? 'text-red-500' : isDelay ? 'text-amber-500' : 'text-surface-400'}">
+            {remainingTimeCaption}
+        </span>
 
-        <!-- Colour -->
-        <div class="flex flex-col justify-center items-center">
-            <span class="badge-icon variant-filled w-20 h-20">
-                <Icon icon="mdi:paint-outline" class="w-full h-full" />
-            </span>
-            <p class="text-center">Dot Colour</p>
-            <p class="text-center">{$dotProperties.colour}</p>
-        </div>
-
-        <!-- Radius -->
-        <!-- <div class="flex flex-col justify-center items-center">
-            <span class="badge-icon variant-filled w-20 h-20">
-                <Icon icon="mdi:circle-outline" class="w-full h-full" />
-            </span>
-            <p class="text-center">Dot Radius</p>
-            <p class="text-center">{$dotProperties.radius}</p>
-        </div> -->
-
-        <!-- Remaining Time -->
-        <div class="flex flex-col justify-center items-center">
-            <span class="badge-icon variant-filled w-20 h-20">
-                <Icon icon="mdi:clock" class="w-full h-full" />
-            </span>
-            <p class="text-center">{remainingTimeCaption}</p>
-            <p class="text-center">{$remainingTime}</p>
-        </div>
-
-        <!-- Dot Size -->
-        <div class="flex flex-col justify-center items-center">
-            <span class="badge-icon variant-filled w-20 h-20">
-                <Icon icon="mdi:arrow-split-vertical" class="w-full h-full" />
-            </span>
-            <p class="text-center">Diameter (px)</p>
-            <p class="text-center">{$dotSize}</p>
-        </div>
-
-
-        <!-- X Coordinate -->
-        <!-- <div class="flex flex-col justify-center items-center">
-            <span class="badge-icon variant-filled w-20 h-20">
-                <Icon icon="mdi:axis-x-arrow" class="w-2/3 h-2/3" />
-            </span>
-            <p class="text-center">X</p>
-            <p class="text-center">{Math.round($dotProperties.position.x * 100) / 100}</p>
-        </div> -->
-
-        <!-- Y Coordinate -->
-        <!-- <div class="flex flex-col justify-center items-center">
-            <span class="badge-icon variant-filled w-20 h-20">
-                <Icon icon="mdi:axis-y-arrow" class="w-2/3 h-2/3" />
-            </span>
-            <p class="text-center">Y</p>
-            <p class="text-center">{Math.round($dotProperties.position.y * 100) / 100}</p>
-        </div> -->
+        <!-- Countdown -->
+        <span class="ml-auto font-mono text-2xl tabular-nums">
+            {#if isActive || isDelay}
+                {$remainingTime}s
+            {:else}
+                —
+            {/if}
+        </span>
     </div>
 </div>

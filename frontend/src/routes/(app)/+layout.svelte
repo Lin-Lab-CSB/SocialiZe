@@ -14,7 +14,7 @@
 		<!-- App Bar -->
 		<AppBar>
 			<svelte:fragment slot="lead">
-				<strong class="text-xl uppercase">socialiZe</strong>
+				<img src="/logo.png" alt="socialiZe" class="h-8 w-auto" />
 			</svelte:fragment>
 			<svelte:fragment slot="trail">
 				<a

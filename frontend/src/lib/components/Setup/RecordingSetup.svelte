@@ -377,13 +377,8 @@
                 // Send the message to the backend with the recording metadata
                 
             } else if (event.data.type === "POSITION_DATA") {
-                // Reset the button text iff the popout window is closed
-                if (!$popoutOpened) {
-                    $buttonTextIndex = 0;
-                } else {
-                    $buttonTextIndex = 1;
-                }
-                recordingStatus.set("stopped")
+                $buttonTextIndex = 0;
+                recordingStatus.set("stopped");
 
                 console.log($recordingStatus)    
                 console.log(event.data.data);
