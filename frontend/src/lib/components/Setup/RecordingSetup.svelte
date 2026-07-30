@@ -21,7 +21,6 @@
     // Recording metadata
     let projectName: string = "";
     let experimenterName: Writable<string> = writable("");
-    let description: string = "";
 
     let directoryName: Writable<string> = writable(`${$experimenterName ? `~/Documents/${$experimenterName}` : "~/Documents/socialiZe"}/recordings/`);
     let recordingName: Writable<string> = writable("");
@@ -39,20 +38,19 @@
 
     // Window helper
     const popoutOpened: Writable<boolean> = writable(false);
+    let pendingRecordingStart = false;
 
     export let windowType: "dot" | "video" | "file" = "dot";
     export let videoFilename: string = "/uploads/video.mp4";
 
-    // const buttonText: Writable<string> = writable(`Open Popout (${windowType})`);
     const buttonText: string[] = [
-        `Open Popout (${windowType})`,
         `Start Recording`,
         `Stop Recording`,
-    ]
+    ];
     const buttonTextIndex: Writable<number> = writable(0);
 
     $: {
-        isStartButtonDisabled = !recordingName && !recordingDuration && !stimulusDelay && !projectName && !$experimenterName && !description;
+        isStartButtonDisabled = !recordingName && !recordingDuration && !stimulusDelay && !projectName && !$experimenterName;
 
         // Update the filename to include the current date (YYYY-MM-DD)
         const date = new Date();
@@ -68,10 +66,6 @@
 
         if ($experimenterName) {
             recordingNameParts.push($experimenterName.replace(/\s/g, "-"));
-        }
-
-        if (description) {
-            recordingNameParts.push(description.replace(/\s/g, "-"));
         }
 
         const suggestedRecordingName = recordingNameParts.join('_');
@@ -98,31 +92,20 @@
     }
 
     function handleButtonClick(): void {
-        // Change the button text based on the button text index
         switch ($buttonTextIndex) {
             case 0:
-                // Open the popout window
-                openStimulusWindow();
-
-                // Set the button text to "Start Recording"
+                if (!$popoutWindow || $popoutWindow.closed) {
+                    pendingRecordingStart = true;
+                    openStimulusWindow();
+                } else {
+                    startRecording();
+                }
                 $buttonTextIndex = 1;
                 break;
             case 1:
-                // Send the "START_REC" message to the popout window
-                startRecording();
-
-                // Set the button text to "Stop Recording"
-                $buttonTextIndex = 2;
-                break;
-            case 2:
-                // Send the "STOP_REC" message to the popout window
                 if ($popoutWindow) {
-                    $popoutWindow.postMessage({
-                        type: "STOP_REC",
-                    });
+                    $popoutWindow.postMessage({ type: "STOP_REC" });
                 }
-
-                // Set the button text to "Open Popout"
                 $buttonTextIndex = 0;
                 break;
             default:
@@ -365,10 +348,15 @@
                             });
                             break;
                     }
+
+                    if (pendingRecordingStart) {
+                        pendingRecordingStart = false;
+                        // Delay so the popout finishes initialising before we send START_REC
+                        setTimeout(() => startRecording(), 300);
+                    }
                 }
             } else if (event.data.type === "START_REC") {
                 console.log("START_REC message received");
-                // console.log(event.data);
                 $buttonTextIndex = 1;
 
                 // Set the recording status to "recording"
@@ -511,15 +499,6 @@
                         />
                     </div>
 
-                    <div class="flex flex-col my-2">
-                        <label for="description">Short Description:</label>
-                        <input
-                            id="description"
-                            type="text"
-                            class="input"
-                            bind:value={description}
-                        />
-                    </div>
                 </svelte:fragment>
             </AccordionItem>
 

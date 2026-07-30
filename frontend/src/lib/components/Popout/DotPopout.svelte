@@ -199,10 +199,12 @@
                 // Set the preview type to "file"
                 $previewType = "file";
                 handleINITMessage(event);
+                $isStimulusVisible = true;
             } else if (event.data.type === "INIT2") {
                 // Set the preview type to "dot"
                 $previewType = "dot";
                 handleINITMessage(event);
+                $isStimulusVisible = true;
 
                 // Set the path properties
                 const pathRadius: number = event.data.pathRadius;
@@ -249,7 +251,7 @@
 
 <svelte:window on:keydown={onKeydown} />
 
-<div class="flex w-full items-center justify-center {$$props.class}" style="padding:46.4px">
+<div class="flex w-full h-screen items-center justify-center {$$props.class}">
     <!-- Control Buttons -->
     <!-- <div class="fixed top-0 left-0 m-1 z-50 flex"> -->
         <!-- Help/Info Icon -->

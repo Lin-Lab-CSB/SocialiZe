@@ -22,12 +22,18 @@
     import FileUpload from "$lib/components/FileUpload/FileUpload.svelte";
     import ManualDotPreview from "$lib/components/DotPreview/ManualDotPreview.svelte";
     import { handleFileUpload as uploadInputFile } from "$lib/utils/handleInputUpload";
+    import { popoutWindow } from "$lib/stores/popoutStore";
 
     const API_BASE_URL = "http://127.0.0.1:8000";
 
 
     let stimulusType: string = "dot";
     let trackingMode: "live" | "offline" = "live";
+
+    function openDotPopout() {
+        if ($popoutWindow && !$popoutWindow.closed) return;
+        $popoutWindow = window.open('/popout/dot', '_blank', 'width=526,height=526');
+    }
 
     let videoUpload: Writable<[string, boolean, string?, number?, string?]> =
         writable([
@@ -891,7 +897,17 @@
                     <!-- <PreviewPanel
                         class="my-2 border-2 rounded-xl w-full aspect-square col-start-2"
                     /> -->
-                    <ManualDotPreview class="my-2 border-2 rounded-xl w-full aspect-square col-start-2" />
+                    <div class="relative my-2 border-2 rounded-xl w-full aspect-square col-start-2">
+                        <ManualDotPreview class="w-full h-full rounded-xl" />
+                        <button
+                            type="button"
+                            class="absolute top-2 right-2 btn btn-sm variant-filled-surface z-10"
+                            title="Detach stimulus window"
+                            on:click={openDotPopout}
+                        >
+                            <Icon icon="mdi:open-in-new" class="w-4 h-4" />
+                        </button>
+                    </div>
                 {:else if stimulusType === "video"}
                     <div
                         class="my-2 border-2 rounded-xl w-full flex aspect-square col-start-2"

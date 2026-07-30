@@ -7,6 +7,8 @@
     let dotElement: SVGCircleElement;
     let stickElement: SVGRectElement;
     let divWidth: number;
+    let divHeight: number;
+    $: arenaSize = Math.min(divWidth ?? 0, divHeight ?? 0);
 
 // ASHLEY NOTE: doesn't need to be writeables?
     let shape: Writable<"dot" | "stick"> = writable("dot");
@@ -147,25 +149,13 @@
 
         if (key === "manualDotSyncData") {
             const data = JSON.parse(stimulusSyncData);
-            const angle: number = data.angle;
-            const pathRadius: number = data.pathRadius;
-            const centerX: number = divWidth / 2;
-            const centerY: number = divWidth / 2;
 
-            // Update the dot position
-            // $dotX = centerX + pathRadius * centerX * Math.cos(angle);
-            // $dotY = centerY + pathRadius * centerY * Math.sin(angle);
-            $dotX = data.x * divWidth;
-            $dotY = data.y * divWidth;
+            $dotX = data.x * arenaSize;
+            $dotY = data.y * arenaSize;
 
-            // Set the dot's position
-            // dotElement.setAttribute("cx", $dotX.toString());
-            // dotElement.setAttribute("cy", $dotY.toString());
-
-            // ASHLEY NOTE: check check that this is still the correct mm?
-            $radius = data.radius * divWidth;
-            $width = data.width * divWidth;
-            $height = data.height * divWidth;
+            $radius = data.radius * arenaSize;
+            $width = data.width * arenaSize;
+            $height = data.height * arenaSize;
             $opacity = data.opacity;
             $colour = data.colour;
             $shape = data.shape;
@@ -175,14 +165,12 @@
         } else if (key === "fileDotSyncData") {
             const data = JSON.parse(stimulusSyncData);
 
-            // Update the dot position
-            $dotX = data.x * divWidth;
-            $dotY = data.y * divWidth;
+            $dotX = data.x * arenaSize;
+            $dotY = data.y * arenaSize;
 
-            // Update the dot parameters
-            $radius = data.radius * divWidth;
-            $width = data.width * divWidth;
-            $height = data.height * divWidth;
+            $radius = data.radius * arenaSize;
+            $width = data.width * arenaSize;
+            $height = data.height * arenaSize;
             $opacity = data.opacity;
             $colour = data.colour;
             $shape = data.shape;
@@ -265,21 +253,33 @@
 
         window.addEventListener("storage", handleLocalStorageChange);
 
-        // Run once in case data already exists before the popout opens
-        setTimeout(handleLocalStorageChange, 0);
+        // Poll localStorage every frame so the popout mirrors the main window in real-time.
+        // The browser only fires the 'storage' event in *other* windows, not the one that wrote.
+        // For the opener→popout direction this is fine, but an rAF loop ensures we never miss a frame.
+        let rafId: number;
+        function pollStorage() {
+            handleLocalStorageChange();
+            rafId = requestAnimationFrame(pollStorage);
+        }
+        rafId = requestAnimationFrame(pollStorage);
+
+        return () => {
+            cancelAnimationFrame(rafId);
+        };
     });
 </script>
 
 <div class="flex w-full h-full {$$props.class}">
     <div
-        class="flex w-full h-full items-center justify-center "
+        class="flex w-full h-full items-center justify-center"
         bind:clientWidth={divWidth}
+        bind:clientHeight={divHeight}
     >
-        <svg width={divWidth} height={divWidth}>
+        <svg width={arenaSize} height={arenaSize}>
             <circle
-                cx={divWidth / 2}
-                cy={divWidth / 2}
-                r={divWidth / 2}
+                cx={arenaSize / 2}
+                cy={arenaSize / 2}
+                r={arenaSize / 2}
                 fill="white"
             />
             {#if visible}
