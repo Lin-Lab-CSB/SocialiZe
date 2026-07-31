@@ -30,7 +30,7 @@ You can download it from [here](https://git-scm.com/downloads).
 
 4. Spinnaker SDK
 
-Since the current implementation of socialiZe uses a FLIR camera, it needs the Spinnaker SDK for the rest of the application to interact with it. The SDK is not available through standard means (i.e., how Python packages are usually available through `pip`), and it must be downloaded directly from [FLIR](https://www.flir.ca/products/spinnaker-sdk/) which requires an account (free to create).
+Since the current implementation of socialiZe uses a FLIR camera, it needs the Spinnaker SDK for the rest of the application to interact with it. The SDK is not available through standard means (i.e., how Python packages are usually available through `pip`), and it must be downloaded directly from [FLIR](https://www.teledynevisionsolutions.com/products/spinnaker-sdk/) which requires an account (free to create).
 
 Once the SDK is downloaded, extract the `.whl` file from the archive and save it to your Downloads directory. This will allow the Conda setup to recognize the SDK and install it as a part of the environment. For development, the SDK for Python 3.8 is being used, and it should be named with a similar convention to the following:
 
@@ -51,10 +51,10 @@ Please use two separate terminals windows to setup/run the frontend and backend.
 1. Clone the repository
 
 ```bash
-git clone https://github.com/LinLabGithub/Social.git
+git clone https://github.com/Lin-Lab-CSB/juvenile_fish_socialize.git
 ```
 
-This will clone the repository into a folder named `Social` in your current directory. For example, if you called `git clone` from your `Downloads` directory, you will find the cloned repository in `~/Downloads/Social`.
+This will clone the repository into a folder named `Social` in your current directory. For example, if you called `git clone` from your `Downloads` directory, you will find the cloned repository in `~/Downloads/juvenile_fish_socialize`.
 
 2. Create the Conda environment
 

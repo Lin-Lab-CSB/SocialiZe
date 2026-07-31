@@ -12,7 +12,7 @@ socialiZe provides behavioural neuroscientists with a toolkit to analyze social 
 
 To configure socialiZe for development, you will first need to clone the repository:
 ```bash
-git clone https://github.com/LinLabGithub/Social.git
+git clone https://github.com/Lin-Lab-CSB/juvenile_fish_socialize.git
 ```
 
 Afterwards, open two terminal windows so we can configure the backend and frontend.

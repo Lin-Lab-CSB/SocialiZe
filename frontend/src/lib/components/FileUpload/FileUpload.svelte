@@ -23,7 +23,7 @@
         const input = event.target as HTMLInputElement;
         if (input && input.files && input.files.length > 0) {
             const file = input.files[0];
-            if (file) {
+            if (file && file.type === "text/csv") {
                 handleFileUpload(file).then((data) => {
                     $filename = data.filename;
                     $filesize = data.filesize;
@@ -60,7 +60,7 @@
     on:drop={(event) => {
         event.preventDefault();
         const file = event.dataTransfer?.files[0];
-        if (file) {
+        if (file && file.type === "text/csv") {
             handleFileUpload(file).then((data) => {
                 $filename = data.filename;
                 $filesize = data.filesize;
@@ -79,7 +79,7 @@
             <Icon icon="mdi:file" class="w-12 h-12" />
             <div class="flex flex-col items-center justify-center space-y-2">
                 {#if $filename}
-                    <p class="text-gray-400">
+                    <p class="text-gray-400 break-all">
                         {$filename.split("/").pop()}
                     </p>
                 {/if}
@@ -124,6 +124,7 @@
             <input
                 type="file"
                 class="hidden"
+                accept=".csv" 
                 on:change={handleInputChange}
             />
         </div>
