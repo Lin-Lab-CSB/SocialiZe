@@ -82,20 +82,6 @@
                         />
                         <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> px/s</span>
                     </div>
-                    =
-                    <div class="relative w-full">
-                        <input
-                            id="movementSpeed"
-                            type="number"
-                            min="0"
-                            max="250"
-                            step="1"
-                            on:change={updateSpeedOnMmChange}
-                            bind:value={speedMm}
-                            class="input pr-10 w-full"  
-                        />
-                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm/s</span>
-                    </div>            
                 </div>                            
             </div>
         {/if}
