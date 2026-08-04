@@ -45,6 +45,7 @@
     //
 
     let nextPoint : DotPosition;
+    let lastValidAngle: number = $dotProperties.initial.angle;
 
     let initialDotProperties = {};
 
@@ -159,12 +160,16 @@
     }
 
     function calculateNextPoint(angle: number): DotPosition {
-        var new_angle = angle;
+        var new_angle = Number.isFinite(angle) ? angle : lastValidAngle;
 
         if ($dotProperties.path.direction === "clockwise") {
             new_angle += ($dotProperties.path.angle * Math.PI) / 180;
         } else if ($dotProperties.path.direction === "counterclockwise") {
             new_angle -= ($dotProperties.path.angle * Math.PI) / 180;
+        }
+
+        if (Number.isFinite(new_angle)) {
+            lastValidAngle = new_angle;
         }
 
         if ($dotProperties.path.type === "circular") {

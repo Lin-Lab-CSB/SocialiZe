@@ -375,4 +375,10 @@
             /> -->
         </svg>
     </div>
+{:else}
+    {#if $dotProperties.trajectory_filename}
+        <div class="flex w-full h-full items-center justify-center text-center text-gray-400 p-6 {$$props.class}">
+            Error: Uploaded file has no valid data. Ensure the file is a CSV with columns "x", "y", and "frame".
+        </div>
+    {/if}
 {/if}
