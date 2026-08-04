@@ -341,7 +341,12 @@
                                 stimulusDelay: stimulusDelay,
                                 colour: $dotProperties.colour,
                                 radius: $dotProperties.radius,
+                                pathType: $dotProperties.path.type,
                                 pathRadius: $dotProperties.path.radius,
+                                pathA: $dotProperties.path.a,
+                                pathB: $dotProperties.path.b,
+                                pathXFrequency: $dotProperties.path.xFrequency,
+                                pathYFrequency: $dotProperties.path.yFrequency,
                                 pathSpeed: $dotProperties.path.speed,
                                 pathDirection: $dotProperties.path.direction,
                             });

@@ -15,6 +15,10 @@ export const dotProperties = writable(
         path: {
             type: "circular",   // "circular" | "lissajous"
             radius: 0.55,       // % of arena radius
+            a: 100,             // Lissajous x amplitude in px
+            b: 100,             // Lissajous y amplitude in px
+            xFrequency: 3,      // Lissajous x frequency
+            yFrequency: 2,      // Lissajous y frequency
             speed: 35.63,       // px per s
             jumpFactor: 0.67,   // s
             angle: 1000,        // angle between jumps

@@ -57,12 +57,30 @@
                 </div>
             </div>
             {#if showExtraSettings}
-            <!-- TODO: Make this work for more than just 'circular' -->
             <div class="transition-all duration-500 ease-in-out" transition:slide>
-                <div class="flex flex-col my-2">
-                    <label for="pathRadius">Path Radius (%):</label>
-                    <input id="pathRadius" type="number" min="0" max="1" step="0.01" class="input" bind:value={$dotProperties.path.radius} />
-                </div>
+                {#if $dotProperties.path.type === "circular"}
+                    <div class="flex flex-col my-2">
+                        <label for="pathRadius">Path Radius (%):</label>
+                        <input id="pathRadius" type="number" min="0" max="1" step="0.01" class="input" bind:value={$dotProperties.path.radius} />
+                    </div>
+                {:else if $dotProperties.path.type === "lissajous"}
+                    <div class="flex flex-col my-2">
+                        <label for="lissajousA">A Amplitude (px):</label>
+                        <input id="lissajousA" type="number" min="0" step="1" class="input" bind:value={$dotProperties.path.a} />
+                    </div>
+                    <div class="flex flex-col my-2">
+                        <label for="lissajousB">B Amplitude (px):</label>
+                        <input id="lissajousB" type="number" min="0" step="1" class="input" bind:value={$dotProperties.path.b} />
+                    </div>
+                    <div class="flex flex-col my-2">
+                        <label for="lissajousXFrequency">X Frequency:</label>
+                        <input id="lissajousXFrequency" type="number" min="0" step="1" class="input" bind:value={$dotProperties.path.xFrequency} />
+                    </div>
+                    <div class="flex flex-col my-2">
+                        <label for="lissajousYFrequency">Y Frequency:</label>
+                        <input id="lissajousYFrequency" type="number" min="0" step="1" class="input" bind:value={$dotProperties.path.yFrequency} />
+                    </div>
+                {/if}
             </div>
             {/if}
 

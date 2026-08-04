@@ -39,8 +39,6 @@
     const text: Writable<string> = writable("");
 
     // Lissajous parameters
-    const a = 100;
-    const b = 100;
     const delta = Math.PI / 2;
     //
 
@@ -53,7 +51,11 @@
 
     // Update angle between jumps (calculated with trig)
     $: $dotProperties.path.angle = 2
-            * Math.asin($dotProperties.path.speed * $dotProperties.path.jumpFactor / ($dotProperties.path.radius * divWidth))
+            * Math.asin(
+                $dotProperties.path.speed
+                * $dotProperties.path.jumpFactor
+                / ($dotProperties.path.type === "lissajous" ? Math.max($dotProperties.path.a, $dotProperties.path.b) * 2 : $dotProperties.path.radius * divWidth)
+            )
             * 180/Math.PI;    
 
     let rand: () => number;
@@ -190,8 +192,8 @@
 
     function calculateNextPointLissajous(new_angle: number): DotPosition {
         return {
-            x: divWidth / 2 + a * Math.sin(3 * new_angle + delta),
-            y: divWidth / 2 + b * Math.sin(2 * new_angle),
+            x: divWidth / 2 + $dotProperties.path.a * Math.sin($dotProperties.path.xFrequency * new_angle + delta),
+            y: divWidth / 2 + $dotProperties.path.b * Math.sin($dotProperties.path.yFrequency * new_angle),
             angle: new_angle
         };
     }
