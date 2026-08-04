@@ -86,11 +86,11 @@
                             type="number"
                             min="0"
                             max="100"
-                            on:change={updateDotOnMmChange}
-                            bind:value={radiusMm}
+                            on:change={updateDotOnPxhange}
+                            bind:value={radiusPx}
                             class="input pr-10 w-full"  
                         />
-                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> px</span>
                     </div>            
                 </div>
             </div>
@@ -104,11 +104,11 @@
                             type="number"
                             min="0"
                             max="100"
-                            on:change={updateDotOnMmChange}
-                            bind:value={widthMm}
+                            on:change={updateDotOnPxhange}
+                            bind:value={widthPx}
                             class="input pr-10 w-full"  
                         />
-                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> px</span>
                     </div>            
                 </div>
 
@@ -120,11 +120,11 @@
                             type="number"
                             min="0"
                             max="100"
-                            on:change={updateDotOnMmChange}
-                            bind:value={heightMm}
+                            on:change={updateDotOnPxhange}
+                            bind:value={heightPx}
                             class="input pr-10 w-full"  
                         />
-                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> px</span>
                     </div>            
                 </div>
 

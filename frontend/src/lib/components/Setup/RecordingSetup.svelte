@@ -10,7 +10,7 @@
     import Icon from "@iconify/svelte";
     import { onMount } from "svelte";
     import { Accordion, AccordionItem } from "@skeletonlabs/skeleton";
-    import { recordingStatus } from "$lib/stores/statusStore";
+    import { recordingStatus, recordingCommand } from "$lib/stores/statusStore";
     import { isPathReset } from "$lib/stores/dotState";
 
     const API_BASE_URL = "http://127.0.0.1:8000";
@@ -94,12 +94,7 @@
     function handleButtonClick(): void {
         switch ($buttonTextIndex) {
             case 0:
-                if (!$popoutWindow || $popoutWindow.closed) {
-                    pendingRecordingStart = true;
-                    openStimulusWindow();
-                } else {
-                    startRecording();
-                }
+                startRecording();
                 $buttonTextIndex = 1;
                 break;
             case 1:
@@ -111,6 +106,17 @@
             default:
                 throw new Error(`Unknown button text index: ${$buttonTextIndex}`);
         }
+    }
+
+    // Consume commands issued by the DotStatistics record button
+    $: if ($recordingCommand === "start") {
+        startRecording();
+        $buttonTextIndex = 1;
+        $recordingCommand = null;
+    } else if ($recordingCommand === "stop") {
+        if ($popoutWindow) $popoutWindow.postMessage({ type: "STOP_REC" });
+        $buttonTextIndex = 0;
+        $recordingCommand = null;
     }
 
     function startRecording(): void {
@@ -599,15 +605,5 @@
                 </svelte:fragment>
             </AccordionItem>
         </Accordion>
-    </div>
-
-    <!-- Buttons -->
-    <div class="flex flex-col px-4 pb-2 justify-center w-full">
-        <button
-            type="button"
-            class="btn bg-primary-500 w-full mt-2"
-            on:click={handleButtonClick}
-            >{buttonText[$buttonTextIndex]}</button
-        >
     </div>
 </div>

@@ -23,13 +23,16 @@
         const input = event.target as HTMLInputElement;
         if (input && input.files && input.files.length > 0) {
             const file = input.files[0];
-            if (file && file.type === "text/csv") {
+            if (file && (file.type === "text/csv" || file.name.toLowerCase().endsWith(".csv"))) {
                 handleFileUpload(file).then((data) => {
                     $filename = data.filename;
                     $filesize = data.filesize;
                     $filelines = data.numLines;
                     $fileUploaded = true;
                 });
+            }
+            else if (file) {
+                $fileUploadText = "Error: Please upload a CSV file.";
             }
         } else {
             $fileUploaded = false;
@@ -60,13 +63,16 @@
     on:drop={(event) => {
         event.preventDefault();
         const file = event.dataTransfer?.files[0];
-        if (file && file.type === "text/csv") {
+        if (file && (file.type === "text/csv" || file.name.toLowerCase().endsWith(".csv"))) {
             handleFileUpload(file).then((data) => {
                 $filename = data.filename;
                 $filesize = data.filesize;
                 $filelines = data.numLines;
             });
             $fileUploaded = true;
+        }
+        else if (file) {
+            $fileUploadText = "Error: Please upload a CSV file.";
         }
     }}
     on:dragleave={(event) => {
