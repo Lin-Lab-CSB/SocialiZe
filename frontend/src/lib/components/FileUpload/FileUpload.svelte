@@ -51,6 +51,9 @@
                     $fileUploaded = true;
                 });
             }
+            else if (file) {
+                $fileUploadText = "Error: Please upload a CSV file.";
+            }
         } else {
             $fileUploaded = false;
             $filename = "";
@@ -155,6 +158,7 @@
                 type="file"
                 accept=".csv,text/csv"
                 class="hidden"
+                accept=".csv" 
                 on:change={handleInputChange}
             />
         </div>

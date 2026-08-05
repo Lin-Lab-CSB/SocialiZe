@@ -207,13 +207,23 @@
                 $isStimulusVisible = true;
 
                 // Set the path properties
+                const pathType: string = event.data.pathType;
                 const pathRadius: number = event.data.pathRadius;
+                const pathA: number = event.data.pathA;
+                const pathB: number = event.data.pathB;
+                const pathXFrequency: number = event.data.pathXFrequency;
+                const pathYFrequency: number = event.data.pathYFrequency;
                 const pathSpeed: number = event.data.pathSpeed;
                 const pathDirection: string = event.data.pathDirection;
 
                 // Update the path properties
                 dotProperties.update((dp) => {
+                    dp.path.type = pathType;
                     dp.path.radius = pathRadius;
+                    dp.path.a = pathA;
+                    dp.path.b = pathB;
+                    dp.path.xFrequency = pathXFrequency;
+                    dp.path.yFrequency = pathYFrequency;
                     dp.path.speed = pathSpeed;
                     dp.path.direction = pathDirection;
                     return dp;

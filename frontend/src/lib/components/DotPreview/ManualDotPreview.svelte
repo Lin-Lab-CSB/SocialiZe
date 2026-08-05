@@ -39,12 +39,11 @@
     const text: Writable<string> = writable("");
 
     // Lissajous parameters
-    const a = 100;
-    const b = 100;
     const delta = Math.PI / 2;
     //
 
     let nextPoint : DotPosition;
+    let lastValidAngle: number = $dotProperties.initial.angle;
 
     let initialDotProperties = {};
 
@@ -183,12 +182,16 @@
     }
 
     function calculateNextPoint(angle: number): DotPosition {
-        var new_angle = angle;
+        var new_angle = Number.isFinite(angle) ? angle : lastValidAngle;
 
         if ($dotProperties.path.direction === "clockwise") {
             new_angle += ($dotProperties.path.angle * Math.PI) / 180;
         } else if ($dotProperties.path.direction === "counterclockwise") {
             new_angle -= ($dotProperties.path.angle * Math.PI) / 180;
+        }
+
+        if (Number.isFinite(new_angle)) {
+            lastValidAngle = new_angle;
         }
 
         if ($dotProperties.path.type === "circular") {
@@ -210,8 +213,8 @@
 
     function calculateNextPointLissajous(new_angle: number): DotPosition {
         return {
-            x: divWidth / 2 + a * Math.sin(3 * new_angle + delta),
-            y: divWidth / 2 + b * Math.sin(2 * new_angle),
+            x: divWidth / 2 + $dotProperties.path.a * Math.sin($dotProperties.path.xFrequency * new_angle + delta),
+            y: divWidth / 2 + $dotProperties.path.b * Math.sin($dotProperties.path.yFrequency * new_angle),
             angle: new_angle
         };
     }
