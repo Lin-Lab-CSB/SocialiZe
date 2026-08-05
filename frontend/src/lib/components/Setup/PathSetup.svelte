@@ -1,5 +1,6 @@
 <script lang="ts">
 
+    import FileUpload from "$lib/components/FileUpload/FileUpload.svelte";
     import { dotProperties } from "$lib/stores/dotTestStore";
     import { mmToPx, pxToMm } from "$lib/helpers/convertUnits";
     import { unitProperties } from "$lib/stores/unitStore";
@@ -109,9 +110,17 @@
                     <select name="movementPath" id="movementPath" class="select" bind:value={$dotProperties.path.type}>
                         <option value="circular">Circular</option>
                         <option value="lissajous">Lissajous</option>
+                        <option value="user_defined">User defined</option>
                     </select>
                 </div>
             </div>
+
+            {#if $dotProperties.path.type === "user_defined"}
+                <div class="mt-2 mb-2">
+                    <p class="mb-2 text-sm font-semibold">Upload path</p>
+                    <FileUpload />
+                </div>
+            {/if}
 
             <div class="flex flex-col my-2">
                 <label for="pathRadius">Path Radius (%):</label>

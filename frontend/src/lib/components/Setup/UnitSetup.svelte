@@ -2,9 +2,23 @@
     import { unitProperties } from "$lib/stores/unitStore";
     
     function applyConversionFactor() {
-        const mmPerPx = parseFloat(($unitProperties.mm / $unitProperties.px).toPrecision(4));
-        unitProperties.update(u => ({ ...u, mmPerPx: mmPerPx }));
+        const mm = Number($unitProperties.mm);
+        const px = Number($unitProperties.px);
+
+        if (!Number.isFinite(mm) || !Number.isFinite(px) || mm <= 0 || px <= 0) {
+            return;
+        }
+
+        const mmPerPx = parseFloat((mm / px).toPrecision(4));
+        if (mmPerPx === $unitProperties.mmPerPx) {
+            return;
+        }
+
+        unitProperties.update((u) => ({ ...u, mmPerPx }));
     }
+
+    // Keep conversion in sync as inputs change.
+    $: applyConversionFactor();
 
     // Popout-related
     let popoutWindow: Window | null = null;
@@ -63,13 +77,7 @@
     <div class="flex flex-col px-4 pb-2 justify-center w-full">
         <button
             type="button"
-            class="btn bg-primary-500 w-full mt-2"
-            on:click={() => {applyConversionFactor()}}
-            >Apply Conversion Factor</button
-        >
-        <button
-            type="button"
-            class="btn outline w-full mt-2 w-full"
+            class="btn outline w-full mt-2"
             on:click={() => {openConversionPopoutWindow()}}
             >Open 100px Ruler Popout</button
         >

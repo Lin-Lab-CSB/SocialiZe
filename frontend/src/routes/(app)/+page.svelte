@@ -1,6 +1,5 @@
 <script lang="ts">
     import CameraView from "$lib/components/CameraView/CameraView.svelte";
-    import PreviewPanel from "$lib/components/PreviewPanel/PreviewPanel.svelte";
     import DotSetup from "$lib/components/Setup/DotSetup.svelte";
     import PathSetup from "$lib/components/Setup/PathSetup.svelte";
     import RecordingSetup from "$lib/components/Setup/RecordingSetup.svelte";
@@ -18,17 +17,14 @@
     import { writable, type Writable } from "svelte/store";
     import { onDestroy } from "svelte";
     import DotPreview from "$lib/components/DotPreview/DotPreview.svelte";
-    import Papa from "papaparse";
     import { dotProperties } from "$lib/stores/dotTestStore";
-    import FileUpload from "$lib/components/FileUpload/FileUpload.svelte";
     import ManualDotPreview from "$lib/components/DotPreview/ManualDotPreview.svelte";
-    import { handleFileUpload as uploadInputFile } from "$lib/utils/handleInputUpload";
     import { popoutWindow } from "$lib/stores/popoutStore";
 
     const API_BASE_URL = "http://127.0.0.1:8000";
 
 
-    let stimulusType: string = "dot";
+    let stimulusType: "dot" | "video" = "dot";
     let trackingMode: "live" | "offline" = "live";
 
     function openDotPopout() {
@@ -83,20 +79,6 @@
         );
     }
 
-    let fileUpload: Writable<
-        [string, boolean, string?, number?, string?, number?]
-    > = writable([
-        "Drag and drop a file here or click to upload.",
-        false,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-    ]);
-
-    // Create a store that's a dictionary that contains the coordinates of the fish at each timepoint.
-    let uploadedCoordinates: Writable<Record<string, [number, number]>> =
-        writable({});
 
     /**
      * Handles the upload of a video file.
@@ -378,67 +360,6 @@
     }
 
     /**
-     * Handle when the user uploads a CSV file of DLC data containing fish coordinates.
-     * Use the parseCSVFromDLC function to parse the CSV file and store the coordinates
-     * in the uploadedCoordinates store.
-     */
-    const handleFileUpload = async (file: string | Blob) => {
-        const data = await uploadInputFile(file);
-        if (data.filename) {
-            console.log("File uploaded successfully");
-
-            // Get the file path
-            const filepath = data.filepath;
-
-            // Get the raw name
-            const rawName = data.filename;
-
-            // Set dotProperties.test.file to the raw filename.
-            $dotProperties.trajectory_filename = rawName;
-
-            // Get the file size
-            const filesize = data.filesize;
-
-            // Get the number of lines in the CSV file.
-            const numLines = data.numLines;
-
-            // Set the file upload store.
-            $fileUpload = [
-                $fileUpload[0],
-                true,
-                filepath,
-                filesize,
-                rawName,
-                numLines,
-            ];
-
-            // Post a message to the PreviewPanel to tell it to load the CSV file.
-            window.postMessage(
-                {
-                    type: "FILE",
-                    file: $fileUpload,
-                },
-                "*",
-            );
-
-            // Parse the CSV file and store the coordinates in the uploadedCoordinates store using Papa.
-            Papa.parse(filepath, {
-                download: true,
-                header: true,
-                complete: function (results: {
-                    data: Record<string, [number, number]>;
-                }) {
-                    console.log("Finished:", results.data);
-                    uploadedCoordinates.set(results.data);
-                },
-            });
-        } else {
-            console.error("File upload failed");
-        }
-        
-    };
-
-    /**
      * Resets the video upload state and preview.
      * 
      * @param {Event} event The event that triggered the function.
@@ -475,34 +396,6 @@
 
         trackingStatus = "";
         lastTrackingOutputFilename = "";
-    };
-
-    /**
-     * Resets the file upload state and sends a message to the PreviewPanel to reset.
-     * 
-     * @param {Event} event The event that triggered the function.
-     * @returns {void}
-     */
-    const resetFileUpload = (event: { preventDefault: () => void; }): void => {
-        event.preventDefault();
-        $fileUpload = [
-            "Drag and drop a file here or click to upload.",
-            false,
-            undefined,
-            undefined,
-            undefined,
-            undefined,
-        ];
-
-        $dotProperties.trajectory_filename = "";
-
-        // Post a message to the PreviewPanel to tell it to reset.
-        window.postMessage(
-            {
-                type: "RESET",
-            },
-            "*",
-        );
     };
 
     onDestroy(() => {
@@ -581,8 +474,6 @@
                 <Icon icon="mdi:circle" class="w-6 h-6" />
             {:else if stimulusType === "video"}
                 <Icon icon="mdi:video" class="w-6 h-6" />
-            {:else if stimulusType === "file"}
-                <Icon icon="mdi:file" class="w-6 h-6" />
             {/if}
             <h2 class="text-2xl font-semibold ml-2">Stimulus Type</h2>
         </div>
@@ -594,7 +485,7 @@
                 class="w-full"
                 name="stimulusType"
             >
-                Dot
+                Dot for shoaling
             </RadioItem>
             <RadioItem
                 bind:group={stimulusType}
@@ -602,15 +493,7 @@
                 class="w-full"
                 name="stimulusType"
             >
-                Video
-            </RadioItem>
-            <RadioItem
-                bind:group={stimulusType}
-                value="file"
-                class="w-full"
-                name="stimulusType"
-            >
-                File
+                Video for preference
             </RadioItem>
         </RadioGroup>
 
@@ -753,20 +636,6 @@
                         <p class="text-xs text-gray-500">
                             Only video files are accepted (for example .mp4, .mov, .avi, .mkv, .webm).
                         </p>
-                    </svelte:fragment>
-                </AccordionItem>
-            </Accordion>
-        {:else if stimulusType === "file"}
-            <!-- Upload File Stimulus -->
-            <Accordion>
-                <AccordionItem>
-                    <svelte:fragment slot="lead">
-                        <Icon icon="mdi:file" class="w-6 h-6" />
-                    </svelte:fragment>
-                    <svelte:fragment slot="summary">File Configuration</svelte:fragment
-                    >
-                    <svelte:fragment slot="content">
-                        <FileUpload />
                     </svelte:fragment>
                 </AccordionItem>
             </Accordion>
@@ -948,11 +817,12 @@
                     class="my-2 border-2 rounded-xl w-full aspect-square col-start-1"
                 />
                 {#if stimulusType === "dot"}
-                    <!-- <PreviewPanel
-                        class="my-2 border-2 rounded-xl w-full aspect-square col-start-2"
-                    /> -->
                     <div class="relative my-2 border-2 rounded-xl w-full aspect-square col-start-2">
-                        <ManualDotPreview class="w-full h-full rounded-xl" />
+                        {#if $dotProperties.path.type === "user_defined"}
+                            <DotPreview />
+                        {:else}
+                            <ManualDotPreview class="w-full h-full rounded-xl" />
+                        {/if}
                         <button
                             type="button"
                             class="absolute top-2 right-2 btn btn-sm variant-filled-surface z-10"
@@ -987,13 +857,11 @@
                             <Icon icon="mdi:open-in-new" class="w-4 h-4" />
                         </button>
                     </div>
-                {:else if stimulusType === "file"}
-                    <DotPreview />
                 {/if}
             </div>
 
             <div class="w-full h-full col-span-2">
-                {#if stimulusType === "dot" || stimulusType === "file"}
+                {#if stimulusType === "dot"}
                     <!-- Statistics -->
                     <div class="w-1/2 mr-1 p-2 items-center flex">
                         <DotStatistics />

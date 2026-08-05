@@ -72,7 +72,7 @@
 <label
     class="{$fileUploadDragged
         ? 'bg-gray-800'
-        : ''} flex flex-col items-center justify-center h-64 w-full border-2 border-dashed border-gray-400 rounded-xl hover:cursor-pointer hover:bg-gray-800"
+        : ''} flex flex-col items-center justify-center h-64 w-full max-w-full overflow-hidden border-2 border-dashed border-gray-400 rounded-xl hover:cursor-pointer hover:bg-gray-800"
     on:dragover={(event) => {
         event.preventDefault();
         $fileUploadDragged = true;
@@ -104,16 +104,16 @@
     }}
 >
     {#if $fileUploaded}
-        <div class="flex flex-col items-center justify-center space-y-2 m-2">
+        <div class="flex w-full max-w-full flex-col items-center justify-center space-y-2 px-4 py-2 overflow-hidden">
             <Icon icon="mdi:file" class="w-12 h-12" />
-            <div class="flex flex-col items-center justify-center space-y-2">
+            <div class="flex w-full max-w-full flex-col items-center justify-center space-y-2 overflow-hidden">
                 {#if $filename}
-                    <p class="text-gray-400">
+                    <p class="w-full max-w-full text-center text-gray-400 break-all leading-snug">
                         {$filename.split("/").pop()}
                     </p>
                 {/if}
                 {#if $filesize}
-                    <p class="text-gray-400">
+                    <p class="text-gray-400 text-center">
                         {new Intl.NumberFormat("en-US", {
                             style: "decimal",
                         }).format($filesize / 1024 / 1024)}{" "}
@@ -121,7 +121,7 @@
                     </p>
                 {/if}
                 {#if $filelines}
-                    <p class="text-gray-400">
+                    <p class="text-gray-400 text-center">
                         {new Intl.NumberFormat("en-US", {
                             style: "decimal",
                         }).format($filelines)}{" "}
@@ -129,9 +129,9 @@
                     </p>
                 {/if}
             </div>
-            <div class="flex flex-row w-full space-x-2">
+            <div class="mt-1 flex w-full max-w-xs">
                 <button
-                    class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded w-full mb-2"
+                    class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded w-full"
                     on:click|preventDefault={resetUpload}
                 >
                     Reset

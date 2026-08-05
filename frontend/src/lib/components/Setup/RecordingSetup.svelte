@@ -462,7 +462,7 @@
     class="border-2 flex flex-col w-full p-2 rounded-xl items-center {$$props.class}"
 >
     <!-- Settings -->
-    <div class="flex flex-col px-4 py-2 justify-center w-full">
+    <div class="flex flex-col py-2 justify-center w-full">
         <Accordion>
             <AccordionItem>
                 <svelte:fragment slot="lead">
@@ -581,7 +581,7 @@
 
                     {#if trackerAlgorithm === "will"}
                         <div class="mt-2 rounded-lg border border-base-300 p-3">
-                            <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide">Will parameters</h3>
+                            <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide">Parameters</h3>
                             <div class="grid grid-cols-1 gap-2">
                                 <label class="flex flex-col text-sm">
                                     Threshold value
@@ -615,7 +615,7 @@
                         </div>
                     {:else}
                         <div class="mt-2 rounded-lg border border-base-300 p-3">
-                            <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide">Pauline parameters</h3>
+                            <h3 class="mb-2 text-sm font-semibold uppercase tracking-wide">Parameters</h3>
                             <div class="grid grid-cols-1 gap-2">
                                 <label class="flex flex-col text-sm">
                                     MOG2 history
