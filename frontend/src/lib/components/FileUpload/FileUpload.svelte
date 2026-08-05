@@ -13,6 +13,16 @@
     const filesize: Writable<number> = writable(0);
     const filelines: Writable<number> = writable(0);
 
+    const CSV_MIME_TYPES = new Set([
+        "text/csv",
+        "application/csv",
+        "application/vnd.ms-excel",
+    ]);
+
+    function isCsvFile(file: File): boolean {
+        return file.name.toLowerCase().endsWith(".csv") || CSV_MIME_TYPES.has(file.type);
+    }
+
     $: if ($fileUploaded) {
         $fileUploadText = "File uploaded!";
     } else {
@@ -24,6 +34,16 @@
         if (input && input.files && input.files.length > 0) {
             const file = input.files[0];
             if (file) {
+                if (!isCsvFile(file)) {
+                    $fileUploadText = "Only CSV files are allowed.";
+                    $fileUploaded = false;
+                    $filename = "";
+                    $filesize = 0;
+                    $filelines = 0;
+                    input.value = "";
+                    return;
+                }
+
                 handleFileUpload(file).then((data) => {
                     $filename = data.filename;
                     $filesize = data.filesize;
@@ -61,13 +81,22 @@
         event.preventDefault();
         const file = event.dataTransfer?.files[0];
         if (file) {
-            handleFileUpload(file).then((data) => {
-                $filename = data.filename;
-                $filesize = data.filesize;
-                $filelines = data.numLines;
-            });
-            $fileUploaded = true;
+            if (!isCsvFile(file)) {
+                $fileUploadText = "Only CSV files are allowed.";
+                $fileUploaded = false;
+                $filename = "";
+                $filesize = 0;
+                $filelines = 0;
+            } else {
+                handleFileUpload(file).then((data) => {
+                    $filename = data.filename;
+                    $filesize = data.filesize;
+                    $filelines = data.numLines;
+                });
+                $fileUploaded = true;
+            }
         }
+        $fileUploadDragged = false;
     }}
     on:dragleave={(event) => {
         event.preventDefault();
@@ -121,8 +150,10 @@
                     {$fileUploadText}
                 </p>
             {/if}
+            <p class="text-xs text-gray-500">Only CSV files (.csv) are accepted.</p>
             <input
                 type="file"
+                accept=".csv,text/csv"
                 class="hidden"
                 on:change={handleInputChange}
             />

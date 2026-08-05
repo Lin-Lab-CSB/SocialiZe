@@ -155,7 +155,7 @@
         if (file && isLikelyVideoFile(file)) {
             handleVideoUpload(file, "stimulus");
         } else if (file) {
-            $videoUpload[0] = "Selected file is not recognized as a video.";
+            $videoUpload[0] = "Only video files are allowed.";
             $videoUpload[1] = false;
         }
 
@@ -173,7 +173,7 @@
         if (file && isLikelyVideoFile(file)) {
             handleVideoUpload(file, "offline");
         } else if (file) {
-            $offlineVideoUpload[0] = "Selected file is not recognized as a video.";
+            $offlineVideoUpload[0] = "Only video files are allowed.";
             $offlineVideoUpload[1] = false;
         }
 
@@ -618,12 +618,11 @@
                                 const file = event.dataTransfer.files[0];
                                 if (file && isLikelyVideoFile(file)) {
                                     handleVideoUpload(file);
+                                    $videoUpload[0] = "File dropped!";
                                 } else if (file) {
-                                    $videoUpload[0] = "Dropped file is not recognized as a video.";
+                                    $videoUpload[0] = "Only video files are allowed.";
                                     $videoUpload[1] = false;
                                 }
-
-                                $videoUpload[0] = "File dropped!";
                             }}
                             on:dragleave={() => {
                                 $videoUpload[1] = false;
@@ -701,6 +700,9 @@
                         <p class="mt-3 text-sm text-gray-400">
                             This upload is used for on-screen video stimulation during recording.
                         </p>
+                        <p class="text-xs text-gray-500">
+                            Only video files are accepted (for example .mp4, .mov, .avi, .mkv, .webm).
+                        </p>
                     </svelte:fragment>
                 </AccordionItem>
             </Accordion>
@@ -765,12 +767,11 @@
                                         const file = event.dataTransfer.files[0];
                                         if (file && isLikelyVideoFile(file)) {
                                             handleVideoUpload(file, "offline");
+                                            $offlineVideoUpload[0] = "File dropped!";
                                         } else if (file) {
-                                            $offlineVideoUpload[0] = "Dropped file is not recognized as a video.";
+                                            $offlineVideoUpload[0] = "Only video files are allowed.";
                                             $offlineVideoUpload[1] = false;
                                         }
-
-                                        $offlineVideoUpload[0] = "File dropped!";
                                     }}
                                     on:dragleave={() => {
                                         $offlineVideoUpload[1] = false;
@@ -837,6 +838,9 @@
 
                                 <p class="mt-3 text-sm text-gray-400">
                                     This upload is used as the video source for offline tracking.
+                                </p>
+                                <p class="text-xs text-gray-500">
+                                    Only video files are accepted (for example .mp4, .mov, .avi, .mkv, .webm).
                                 </p>
 
                                 <label class="flex flex-col text-sm">

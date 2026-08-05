@@ -18,10 +18,17 @@
     let trackerParameterSet: "set1_sensitive" | "set2_balanced" | "set3_strict" = "set2_balanced";
     let trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
 
+    function isLikelyVideoFile(file: File): boolean {
+        return (
+            file.type.startsWith("video/") ||
+            /\.(mp4|mov|avi|mkv|wmv|m4v|webm)$/i.test(file.name)
+        );
+    }
+
     $: if ($fileUploaded) {
         $fileUploadText = "File uploaded!";
     } else {
-        $fileUploadText = "Drag and drop a file here or click to upload.";
+        $fileUploadText = "Drag and drop a video here or click to upload.";
     }
 
     const handleInputChange = (event: Event) => {
@@ -29,6 +36,17 @@
         if (input && input.files) {
             const file = input.files[0];
             if (file) {
+                if (!isLikelyVideoFile(file)) {
+                    $fileUploadText = "Only video files are allowed.";
+                    $fileUploaded = false;
+                    $filename = "";
+                    $filesize = 0;
+                    $filelines = 0;
+                    $trackingStatus = "";
+                    input.value = "";
+                    return;
+                }
+
                 handleFileUpload(file).then((data) => {
                     $filename = data.filename;
                     $filesize = data.filesize;
@@ -183,13 +201,22 @@
         event.preventDefault();
         const file = event.dataTransfer?.files[0];
         if (file) {
-            handleFileUpload(file).then((data) => {
-                $filename = data.filename;
-                $filesize = data.filesize;
-                $filelines = data.numLines;
-            });
-            $fileUploaded = true;
+            if (!isLikelyVideoFile(file)) {
+                $fileUploadText = "Only video files are allowed.";
+                $fileUploaded = false;
+                $filename = "";
+                $filesize = 0;
+                $filelines = 0;
+            } else {
+                handleFileUpload(file).then((data) => {
+                    $filename = data.filename;
+                    $filesize = data.filesize;
+                    $filelines = data.numLines;
+                });
+                $fileUploaded = true;
+            }
         }
+        $fileUploadDragged = false;
     }}
     on:dragleave={(event) => {
         event.preventDefault();
@@ -341,8 +368,10 @@
                     {$fileUploadText}
                 </p>
             {/if}
+            <p class="text-xs text-gray-500">Only video files are accepted (for example .mp4, .mov, .avi, .mkv, .webm).</p>
             <input
                 type="file"
+                accept="video/*,.mp4,.mov,.avi,.mkv,.wmv,.m4v,.webm"
                 class="hidden"
                 on:change={handleInputChange}
             />
