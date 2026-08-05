@@ -86,7 +86,7 @@
                 muted
                 loop
                 width="100%"
-                src={`http://localhost:8000/uploads/${filename}`}
+                src={`http://localhost:8000/uploads/${filename ? encodeURIComponent(filename) : ""}`}
             >
 
             </video>

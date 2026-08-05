@@ -16,6 +16,7 @@
         SlideToggle,
     } from "@skeletonlabs/skeleton";
     import { writable, type Writable } from "svelte/store";
+    import { onDestroy } from "svelte";
     import DotPreview from "$lib/components/DotPreview/DotPreview.svelte";
     import Papa from "papaparse";
     import { dotProperties } from "$lib/stores/dotTestStore";
@@ -35,6 +36,15 @@
         $popoutWindow = window.open('/popout/dot', '_blank', 'width=526,height=526');
     }
 
+    function openVideoPopout() {
+        if ($popoutWindow && !$popoutWindow.closed) return;
+
+        const selectedFilename = ($videoUpload[4] || "").trim();
+        const safeFilename = selectedFilename || "video.mp4";
+        const url = `/popout/video?filename=${encodeURIComponent(safeFilename)}`;
+        $popoutWindow = window.open(url, '_blank', 'width=526,height=526');
+    }
+
     let videoUpload: Writable<[string, boolean, string?, number?, string?]> =
         writable([
             "Drag and drop a video here or click to upload.",
@@ -43,6 +53,9 @@
             undefined,
             undefined,
         ]);
+    let localVideoPreviewUrl: string = "";
+    let useServerVideoSource: boolean = false;
+    let stimulusVideoSrc: string = "";
     let videoPreview: HTMLVideoElement;
     let videoFileInput: HTMLInputElement;
     let offlineVideoFileInput: HTMLInputElement;
@@ -95,6 +108,14 @@
         mode: "stimulus" | "offline" = "stimulus",
     ): Promise<void> => {
         try {
+            if (mode === "stimulus" && file instanceof File) {
+                if (localVideoPreviewUrl) {
+                    URL.revokeObjectURL(localVideoPreviewUrl);
+                }
+                localVideoPreviewUrl = URL.createObjectURL(file);
+                useServerVideoSource = false;
+            }
+
             const formData = new FormData();
             formData.append("file", file);
 
@@ -105,7 +126,8 @@
 
             if (!response.ok) {
                 const maybeJson = await response.json().catch(() => null);
-                const serverError = maybeJson?.error ? `: ${maybeJson.error}` : "";
+                const detail = maybeJson?.detail ?? maybeJson?.error;
+                const serverError = detail ? `: ${detail}` : "";
                 throw new Error(`Upload failed (HTTP ${response.status})${serverError}`);
             }
 
@@ -114,7 +136,13 @@
             // Use the response to get the file path.
             const data = await response.json();
 
-            // Get the file path
+            if (data?.error) {
+                throw new Error(String(data.error));
+            }
+            if (!data?.raw_filename) {
+                throw new Error("Upload response missing filename.");
+            }
+
             const filepath = `${API_BASE_URL}${data.filepath}`;
 
             // Get the raw name
@@ -124,11 +152,10 @@
             const filesize = data.filesize;
 
             if (mode === "stimulus") {
-                // Set the video preview.
-                videoPreview.src = filepath;
-
                 // Set the video upload store.
                 $videoUpload = ["Video uploaded!", true, filepath, filesize, rawName];
+                // Prefer backend-served source by default for consistent browser playback.
+                useServerVideoSource = true;
             } else {
                 $offlineVideoUpload = ["Video uploaded!", true, filepath, filesize, rawName];
             }
@@ -180,6 +207,13 @@
         input.value = "";
     }
 
+    function handleStimulusVideoError(): void {
+        // If local blob playback fails, fall back to the backend-served source.
+        if (!useServerVideoSource && localVideoPreviewUrl && $videoUpload[2]) {
+            useServerVideoSource = true;
+        }
+    }
+
     function getTrackerPresetDefaults(
         algorithm: "will" | "pauline",
         preset: "set1_sensitive" | "set2_balanced" | "set3_strict",
@@ -221,7 +255,6 @@
                 return {
                     thresholdValue: 16,
                     minArea: 10,
-                    maxArea: 10000,
                     maxJump: 500,
                     holdFrames: 20,
                     numBgFrames: 300,
@@ -340,6 +373,9 @@
 
     $: trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
     $: selectedTrackingFilename = $offlineVideoUpload[4];
+    $: if (videoPreview && (localVideoPreviewUrl || $videoUpload[2])) {
+        videoPreview.load();
+    }
 
     /**
      * Handle when the user uploads a CSV file of DLC data containing fish coordinates.
@@ -410,6 +446,11 @@
      */
     const resetUpload = (event: { preventDefault: () => void; }): void => {
         event.preventDefault();
+        if (localVideoPreviewUrl) {
+            URL.revokeObjectURL(localVideoPreviewUrl);
+            localVideoPreviewUrl = "";
+        }
+        useServerVideoSource = false;
         $videoUpload = [
             "Drag and drop a video here or click to upload.",
             false,
@@ -418,8 +459,6 @@
             undefined,
         ];
 
-        // Reset the video preview.
-        videoPreview.src = "";
         trackingStatus = "";
         lastTrackingOutputFilename = "";
     };
@@ -465,6 +504,17 @@
             "*",
         );
     };
+
+    onDestroy(() => {
+        if (localVideoPreviewUrl) {
+            URL.revokeObjectURL(localVideoPreviewUrl);
+            localVideoPreviewUrl = "";
+        }
+    });
+
+    $: stimulusVideoSrc = useServerVideoSource
+        ? ($videoUpload[2] || "")
+        : (localVideoPreviewUrl || $videoUpload[2] || "");
 </script>
 
 <div class="grid grid-cols-3">
@@ -914,17 +964,28 @@
                     </div>
                 {:else if stimulusType === "video"}
                     <div
-                        class="my-2 border-2 rounded-xl w-full flex aspect-square col-start-2"
+                        class="relative my-2 border-2 rounded-xl w-full flex aspect-square col-start-2"
                     >
                         <video
                             controls
                             width="100%"
                             height="auto"
                             class="rounded-xl mt-2"
+                            preload="metadata"
+                            src={stimulusVideoSrc}
                             bind:this={videoPreview}
+                            on:error={handleStimulusVideoError}
                         >
                             <track kind="captions" />
                         </video>
+                        <button
+                            type="button"
+                            class="absolute top-2 right-2 btn btn-sm variant-filled-surface z-10"
+                            title="Detach stimulus window"
+                            on:click={openVideoPopout}
+                        >
+                            <Icon icon="mdi:open-in-new" class="w-4 h-4" />
+                        </button>
                     </div>
                 {:else if stimulusType === "file"}
                     <DotPreview />

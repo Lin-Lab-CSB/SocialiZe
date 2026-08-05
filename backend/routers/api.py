@@ -3,13 +3,16 @@ import io
 import json
 import mimetypes
 import os
+from pathlib import Path
+import re
 import shutil
+import subprocess
 import tempfile
 from typing import Any, Dict, List, Optional
 from routers import ws
 
 import matplotlib.pyplot as plt
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, UploadFile, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from camera_config import get_default_camera_source, get_cv_cam_sources, create_camera_source
@@ -17,6 +20,77 @@ import cv2
 from tracking import TrackingSession, create_tracker
 
 router = APIRouter()
+
+
+def _resolve_ffmpeg_exe() -> Optional[str]:
+    """Return an ffmpeg executable path from PATH or bundled imageio-ffmpeg."""
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+
+    try:
+        import imageio_ffmpeg  # type: ignore
+
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+
+
+def _get_video_codec_tag(video_path: str) -> str:
+    """Best-effort FOURCC tag probe using OpenCV, normalized to lowercase."""
+    cap = cv2.VideoCapture(video_path)
+    if not cap.isOpened():
+        return ""
+    try:
+        fcc = int(cap.get(cv2.CAP_PROP_FOURCC) or 0)
+        tag = "".join(chr((fcc >> (8 * i)) & 0xFF) for i in range(4))
+        return (tag or "").strip().lower()
+    except Exception:
+        return ""
+    finally:
+        cap.release()
+
+
+def _transcode_video_for_browser(input_path: str) -> str:
+    """Transcode a video into a browser-friendly MP4 and return the output path.
+
+    Strategy:
+    1) Use ffmpeg with H.264 + yuv420p + faststart when available.
+    2) If ffmpeg is unavailable/fails, raise and let caller fall back to original.
+    """
+    source = Path(input_path)
+    stem = source.stem
+    output_path = source.with_name(f"{stem}_web.mp4")
+
+    ffmpeg = _resolve_ffmpeg_exe()
+    if not ffmpeg:
+        raise RuntimeError("ffmpeg is not available for transcoding")
+
+    cmd = [
+        ffmpeg,
+        "-y",
+        "-i",
+        str(source),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "23",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        "-an",
+        str(output_path),
+    ]
+
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0 or not output_path.exists() or output_path.stat().st_size == 0:
+        stderr_tail = (proc.stderr or "")[-800:]
+        raise RuntimeError(f"ffmpeg transcode failed: {stderr_tail}")
+
+    return str(output_path)
 
 
 async def _run_blocking(func, *args, **kwargs):
@@ -318,7 +392,10 @@ async def plot_data(data: List[Dict[str, float]]):
 
 @router.get("/download/{filename}")
 async def download_video(filename: str):
-    safe_filename = os.path.basename(filename)
+    safe_filename = os.path.basename(str(filename or "")).strip()
+    if not safe_filename:
+        raise HTTPException(status_code=400, detail="Missing filename")
+
     print("Attempting to download file:", safe_filename)
 
     candidate_paths = [
@@ -331,37 +408,92 @@ async def download_video(filename: str):
         if os.path.exists(file_path):
             return FileResponse(file_path)
 
-    return {"error": "File not found"}
+    raise HTTPException(status_code=404, detail="File not found")
 
 
 @router.post("/upload")
 async def upload_file(file: UploadFile = File(...)):
     print("Attempting to upload file")
 
+    raw_name = os.path.basename(str(file.filename or "")).strip()
+    if not raw_name:
+        raise HTTPException(status_code=400, detail="Missing filename")
+
+    # Normalize filename to avoid path traversal and illegal path characters.
+    safe_name = re.sub(r"[^A-Za-z0-9._\- ]", "_", raw_name)
+    if not safe_name:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
+    os.makedirs("uploads", exist_ok=True)
+    os.makedirs("trajectories", exist_ok=True)
+
     # Check if the file is a video
-    guessed_mime = mimetypes.guess_type(file.filename)[0] or ""
-    if guessed_mime.startswith('video'):
-        with open(f'uploads/{file.filename}', 'wb') as buffer:
+    guessed_mime = mimetypes.guess_type(safe_name)[0] or ""
+    content_type = str(file.content_type or "")
+    is_video = guessed_mime.startswith('video') or content_type.startswith('video/')
+
+    if is_video:
+        upload_path = os.path.join('uploads', safe_name)
+        with open(upload_path, 'wb') as buffer:
             shutil.copyfileobj(file.file, buffer)
 
+        # Fast path: keep common web-playable containers as-is to avoid upload latency.
+        ext = Path(safe_name).suffix.lower()
+        web_friendly_exts = {".mp4", ".webm", ".ogg", ".ogv"}
+        safe_codec_tags = {"h264", "avc1", "vp80", "vp90", "av01"}
+        codec_tag = _get_video_codec_tag(upload_path)
+
+        playback_name = safe_name
+        playback_rel = f"/uploads/{safe_name}"
+        playback_size = os.path.getsize(upload_path)
+        transcoded = False
+
+        # Slow path: transcode uncommon containers, or MP4s with non-browser-safe codec tags.
+        should_transcode = (ext not in web_friendly_exts) or (
+            ext == ".mp4" and codec_tag and codec_tag not in safe_codec_tags
+        )
+
+        if should_transcode:
+            try:
+                playback_path = _transcode_video_for_browser(upload_path)
+                playback_name = os.path.basename(playback_path)
+                playback_rel = f"/uploads/{playback_name}"
+                playback_size = os.path.getsize(playback_path)
+                transcoded = True
+            except Exception as err:
+                print(f"Video transcode failed, using original: {err}")
+
         # Return the filename and the file size
-        return {"filepath": f"/uploads/{file.filename}", "filesize": os.path.getsize(f'uploads/{file.filename}'), "raw_filename": file.filename}
+        return {
+            "filepath": playback_rel,
+            "filesize": playback_size,
+            "raw_filename": playback_name,
+            "original_filename": safe_name,
+            "transcoded": transcoded,
+            "codec_tag": codec_tag,
+        }
     
     # Check if the file is a .csv
-    elif file.filename.endswith('.csv'):
-        with open(f'trajectories/{file.filename}', 'wb') as buffer:
+    elif safe_name.lower().endswith('.csv'):
+        trajectory_path = os.path.join('trajectories', safe_name)
+        with open(trajectory_path, 'wb') as buffer:
             shutil.copyfileobj(file.file, buffer)
         
         # Get how many lines are in the file
         num_lines = 0
-        with open(f'trajectories/{file.filename}', 'r') as buffer:
+        with open(trajectory_path, 'r', encoding='utf-8', errors='ignore') as buffer:
             lines = buffer.readlines()
             num_lines = len(lines)
         
-        return {"filepath": f"/trajectories/{file.filename}", "filesize": os.path.getsize(f'trajectories/{file.filename}'), "raw_filename": file.filename, "num_lines": num_lines}
+        return {
+            "filepath": f"/trajectories/{safe_name}",
+            "filesize": os.path.getsize(trajectory_path),
+            "raw_filename": safe_name,
+            "num_lines": num_lines,
+        }
 
     # If the file is neither a video nor a .csv, return an error
-    return {"error": "Invalid file format"}
+    raise HTTPException(status_code=400, detail="Invalid file format")
 
 @router.post("/log/")
 async def log_data(log_data: LogData):
