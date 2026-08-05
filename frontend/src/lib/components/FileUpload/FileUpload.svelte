@@ -158,7 +158,6 @@
                 type="file"
                 accept=".csv,text/csv"
                 class="hidden"
-                accept=".csv" 
                 on:change={handleInputChange}
             />
         </div>
