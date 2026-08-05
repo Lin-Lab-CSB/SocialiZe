@@ -38,7 +38,7 @@
 
     // Window helper
     const popoutOpened: Writable<boolean> = writable(false);
-    let pendingRecordingStart = false;
+    let autoStopTimeout: ReturnType<typeof setTimeout> | null = null;
 
     export let windowType: "dot" | "video" | "file" = "dot";
     export let videoFilename: string = "/uploads/video.mp4";
@@ -98,9 +98,14 @@
                 $buttonTextIndex = 1;
                 break;
             case 1:
+                if (autoStopTimeout) {
+                    clearTimeout(autoStopTimeout);
+                    autoStopTimeout = null;
+                }
                 if ($popoutWindow) {
                     $popoutWindow.postMessage({ type: "STOP_REC" });
                 }
+                recordingStatus.set("stopped");
                 $buttonTextIndex = 0;
                 break;
             default:
@@ -114,7 +119,12 @@
         $buttonTextIndex = 1;
         $recordingCommand = null;
     } else if ($recordingCommand === "stop") {
+        if (autoStopTimeout) {
+            clearTimeout(autoStopTimeout);
+            autoStopTimeout = null;
+        }
         if ($popoutWindow) $popoutWindow.postMessage({ type: "STOP_REC" });
+        recordingStatus.set("stopped");
         $buttonTextIndex = 0;
         $recordingCommand = null;
     }
@@ -126,8 +136,44 @@
         const normalizedFilename = targetFilename.endsWith(".mp4") ? targetFilename : `${targetFilename}.mp4`;
         const targetDirectory = ($directoryName || "~/Documents/socialiZe/recordings/").trim();
 
+        // Recording must work without requiring a stimulus popout window.
+        $dotProperties.test.filename = normalizedFilename;
+        $dotProperties.test.duration = recordingDuration;
+        $dotProperties.test.destination = targetDirectory;
+        recordingStatus.set("recording");
+        $buttonTextIndex = 1;
+
+        // Keep the status/timer UI working even without a popout by dispatching
+        // the same event DotStatistics already listens to.
+        window.postMessage(
+            {
+                type: "SYNC_DUR",
+                duration: recordingDuration,
+                delay: stimulusDelay,
+            },
+            "*",
+        );
+
+        // Reset the path after the configured stimulus delay.
+        setTimeout(() => {
+            $isPathReset = true;
+        }, stimulusDelay * 1000);
+
+        // Auto-reset frontend recording status when expected duration completes.
+        if (autoStopTimeout) {
+            clearTimeout(autoStopTimeout);
+            autoStopTimeout = null;
+        }
+        if (recordingDuration > 0) {
+            autoStopTimeout = setTimeout(() => {
+                recordingStatus.set("stopped");
+                $buttonTextIndex = 0;
+                autoStopTimeout = null;
+            }, Math.max(0, stimulusDelay + recordingDuration) * 1000 + 250);
+        }
+
         // Send the "START_REC" message to the popout window
-        if ($popoutWindow) {
+        if ($popoutWindow && !$popoutWindow.closed) {
             $popoutWindow.postMessage({
                 type: "START_REC",
                 duration: recordingDuration,
@@ -137,9 +183,9 @@
                 tracker_parameter_set: trackerParameterSet,
                 tracker_params: buildTrackerParams(),
             });
-            
-            // $isPathReset = true;
         }
+        
+        // $isPathReset = true;
     }
 
     function getTrackerPresetDefaults(
@@ -355,11 +401,6 @@
                             break;
                     }
 
-                    if (pendingRecordingStart) {
-                        pendingRecordingStart = false;
-                        // Delay so the popout finishes initialising before we send START_REC
-                        setTimeout(() => startRecording(), 300);
-                    }
                 }
             } else if (event.data.type === "START_REC") {
                 console.log("START_REC message received");
@@ -383,6 +424,10 @@
                 // Send the message to the backend with the recording metadata
                 
             } else if (event.data.type === "POSITION_DATA") {
+                if (autoStopTimeout) {
+                    clearTimeout(autoStopTimeout);
+                    autoStopTimeout = null;
+                }
                 $buttonTextIndex = 0;
                 recordingStatus.set("stopped");
 
@@ -605,7 +650,5 @@
                 </svelte:fragment>
             </AccordionItem>
         </Accordion>
-    </div>
-
     </div>
 </div>

@@ -14,6 +14,7 @@
     let frameWidth = 1920;
     let frameHeight = 1200;
     let cameraSwitchToken = 0;
+    let pendingStart = false;
 
     /**
      * Establishes a WebSocket connection and sets up event listeners.
@@ -23,6 +24,10 @@
 
         ws.onopen = () => {
             console.log("WebSocket connection established");
+            if (pendingStart || $recordingStatus === "recording") {
+                pendingStart = false;
+                sendStartMessage();
+            }
         };
 
         ws.onmessage = (event) => {
@@ -100,6 +105,7 @@
             let destination: string = $dotProperties.test.destination;
 
             ws.send(JSON.stringify({ command: "start", recording_name: filename, duration: duration, recording_directory: destination }));
+            pendingStart = false;
 
             // Post a message to the popout window of the filename and duration
             // if ($popoutWindow) {
@@ -110,7 +116,9 @@
             //     });
             // }
         } else {
-            console.error("WebSocket is not open. Try running the backend using `uvicorn main:app --reload`.");
+            // Queue the start command so it is sent automatically once websocket connects.
+            pendingStart = true;
+            console.warn("WebSocket not open yet; recording start queued.");
         }
     }
 
@@ -118,6 +126,7 @@
      * Sends a stop message to the backend when recordingStatus is set to "stopped".
      */
     function sendStopMessage() {
+        pendingStart = false;
         if (ws && ws.readyState === WebSocket.OPEN) {
             console.log("Sending 'stop' message");
             ws.send(JSON.stringify({ command: "stop" }));
@@ -263,14 +272,20 @@
             <p class="text-surface-400 text-sm">Please select a camera source</p>
         </div>
     {:else}
-        <div class="relative w-full max-w-5xl">
-            <img src={videoStreamUrl} alt="Live Video Feed" class="block w-full h-auto" />
-            {#if trackingVisible}
-                <div
-                    class="pointer-events-none absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-red-500 shadow-lg"
-                    style={`left: ${(Math.max(0, Math.min(1, $positionData.x / frameWidth))) * 100}%; top: ${(Math.max(0, Math.min(1, $positionData.y / frameHeight))) * 100}%;`}
-                />
-            {/if}
-        </div>
+        {#if videoStreamUrl}
+            <div class="relative w-full max-w-5xl">
+                <img src={videoStreamUrl} alt="Camera feed" class="block w-full h-auto" />
+                {#if trackingVisible}
+                    <div
+                        class="pointer-events-none absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-red-500 shadow-lg"
+                        style={`left: ${(Math.max(0, Math.min(1, $positionData.x / frameWidth))) * 100}%; top: ${(Math.max(0, Math.min(1, $positionData.y / frameHeight))) * 100}%;`}
+                    />
+                {/if}
+            </div>
+        {:else}
+            <div class="w-full h-full flex items-center justify-center aspect-square">
+                <p class="text-surface-400 text-sm">Loading camera feed...</p>
+            </div>
+        {/if}
     {/if}
 </div>

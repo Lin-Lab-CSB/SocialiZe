@@ -43,9 +43,9 @@
     }
 
     function handleDotClick(): void {
-        if (state === "idle" || state === "done") {
+        if ($recordingStatus !== "recording") {
             $recordingCommand = "start";
-        } else if (state === "recording" || state === "delay") {
+        } else {
             clearTimers();
             state = "idle";
             $recordingCommand = "stop";
@@ -84,19 +84,25 @@
 <div class="w-full">
     <div class="flex items-center gap-3 px-4 py-3 rounded-xl border border-surface-300-600-token bg-surface-100-800-token">
 
-        <!-- Red dot record button -->
+        <!-- Record control: explicit text + indicator for clear affordance -->
         <button
             type="button"
-            class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
-                {state === 'delay' ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}"
+            class="group inline-flex items-center gap-3 rounded-full border px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500
+                {state === 'recording'
+                    ? 'border-red-500/60 bg-red-500/10'
+                    : state === 'delay'
+                        ? 'border-amber-500/60 bg-amber-500/10 opacity-80'
+                        : 'border-surface-300-600-token hover:border-red-500/60 hover:bg-red-500/5'}"
             title={state === 'recording' || state === 'delay' ? 'Stop recording' : 'Start recording'}
+            aria-label={state === 'recording' || state === 'delay' ? 'Stop recording' : 'Start recording'}
             on:click={handleDotClick}
         >
+            <span class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
             {#if state === "recording"}
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-60"></span>
+                <span class="animate-ping absolute inline-flex h-8 w-8 rounded-full bg-red-400 opacity-60"></span>
                 <span class="relative inline-flex rounded-full h-8 w-8 bg-red-600 shadow-lg shadow-red-500/50"></span>
             {:else if state === "delay"}
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60"></span>
+                <span class="animate-ping absolute inline-flex h-8 w-8 rounded-full bg-amber-400 opacity-60"></span>
                 <span class="relative inline-flex rounded-full h-8 w-8 bg-amber-500"></span>
             {:else if state === "done"}
                 <span class="relative inline-flex rounded-full h-8 w-8 bg-surface-400 items-center justify-center">
@@ -105,22 +111,20 @@
                     </svg>
                 </span>
             {:else}
-                <!-- idle: hollow red circle inviting the user to press record -->
-                <span class="relative inline-flex rounded-full h-8 w-8 border-2 border-red-500 bg-transparent hover:bg-red-500/10 transition-colors"></span>
+                <!-- idle: filled red circle (standard record affordance) -->
+                <span class="relative inline-flex rounded-full h-8 w-8 bg-red-500 shadow-md shadow-red-500/40 hover:bg-red-600 transition-colors"></span>
             {/if}
-        </button>
+            </span>
 
-        <!-- State label -->
-        <span class="text-sm font-semibold uppercase tracking-widest shrink-0 w-16
-            {state === 'recording' ? 'text-red-500'
-            : state === 'delay'     ? 'text-amber-500'
-            : state === 'done'      ? 'text-surface-400'
-            :                         'text-surface-400'}">
-            {state === "recording" ? "REC"
-            : state === "delay"    ? "WAIT"
-            : state === "done"     ? "DONE"
-            :                        "IDLE"}
-        </span>
+            <span class="pr-2 text-sm font-semibold tracking-wide uppercase
+                {state === 'recording'
+                    ? 'text-red-400'
+                    : state === 'delay'
+                        ? 'text-amber-400'
+                        : 'text-surface-700-200-token group-hover:text-red-400'}">
+                {state === "recording" || state === "delay" ? "Stop Recording" : "Start Recording"}
+            </span>
+        </button>
 
         <!-- Time display: elapsed / total when recording, pre-filled total when idle -->
         <span class="ml-auto font-mono text-xl tabular-nums">

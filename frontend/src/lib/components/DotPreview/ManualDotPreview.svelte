@@ -50,10 +50,34 @@
 
     let divWidth: number = 400;
 
+    function clamp(value: number, min: number, max: number): number {
+        return Math.min(max, Math.max(min, value));
+    }
+
+    function safePathRadius(): number {
+        const radius = Number($dotProperties.path.radius);
+        if (!Number.isFinite(radius)) {
+            return 0.55;
+        }
+        return clamp(radius, 0.01, 1);
+    }
+
+    function computePathAngleDegrees(): number {
+        const radius = safePathRadius();
+        const speed = Math.max(0, Number($dotProperties.path.speed) || 0);
+        const jumpFactor = Math.max(0, Number($dotProperties.path.jumpFactor) || 0);
+        const denominator = radius * divWidth;
+
+        if (denominator <= 0) {
+            return 0;
+        }
+
+        const ratio = clamp((speed * jumpFactor) / denominator, -1, 1);
+        return 2 * Math.asin(ratio) * 180 / Math.PI;
+    }
+
     // Update angle between jumps (calculated with trig)
-    $: $dotProperties.path.angle = 2
-            * Math.asin($dotProperties.path.speed * $dotProperties.path.jumpFactor / ($dotProperties.path.radius * divWidth))
-            * 180/Math.PI;    
+    $: $dotProperties.path.angle = computePathAngleDegrees();
 
     let rand: () => number;
 
@@ -175,9 +199,10 @@
     }
 
     function calculateNextPointCircle(new_angle: number): DotPosition {
+        const radius = safePathRadius();
         return {
-            x: divWidth / 2 + ($dotProperties.path.radius * divWidth / 2) * Math.cos(new_angle),
-            y: divWidth / 2 + ($dotProperties.path.radius * divWidth / 2) * Math.sin(new_angle),
+            x: divWidth / 2 + (radius * divWidth / 2) * Math.cos(new_angle),
+            y: divWidth / 2 + (radius * divWidth / 2) * Math.sin(new_angle),
             angle: new_angle
         };
     }
@@ -311,9 +336,7 @@
      * When this component is mounted, move `dotElement` in a circular motion.
     */
     onMount(() => {
-        $dotProperties.path.angle = 2 * Math.asin(
-                    $dotProperties.path.speed * $dotProperties.path.jumpFactor / 2
-                    /($dotProperties.path.radius * divWidth / 2));           
+        $dotProperties.path.angle = computePathAngleDegrees();
         rand = SeededRandom(1234);
         // set dot's initial state if empty
         if (Object.keys(initialDotProperties).length === 0){

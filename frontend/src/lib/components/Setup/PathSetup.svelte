@@ -1,17 +1,33 @@
 <script lang="ts">
 
-    import { onMount } from "svelte";
-    import Icon from "@iconify/svelte";
-    import { slide } from "svelte/transition";
     import { dotProperties } from "$lib/stores/dotTestStore";
     import { mmToPx, pxToMm } from "$lib/helpers/convertUnits";
     import { unitProperties } from "$lib/stores/unitStore";
-    
-    let showExtraSettings = false;
 
-    function toggleExtraSettings() {
-        showExtraSettings = !showExtraSettings;
-    } 
+    const PATH_RADIUS_MIN = 0.01;
+    const PATH_RADIUS_MAX = 1;
+    const PREVIEW_WIDTH_PX = 400;
+
+    let effectivePathRadiusMin = PATH_RADIUS_MIN;
+
+    function roundUpToStep(value: number, step: number): number {
+        return Math.ceil(value / step) * step;
+    }
+
+    function computeEffectivePathRadiusMin(speed: number, jumpFactor: number): number {
+        const safeRadius = (speed * jumpFactor) / PREVIEW_WIDTH_PX;
+        return Math.min(
+            PATH_RADIUS_MAX,
+            Math.max(PATH_RADIUS_MIN, roundUpToStep(safeRadius, 0.01)),
+        );
+    }
+
+    function clampPathRadius(value: number): number {
+        return Math.min(PATH_RADIUS_MAX, Math.max(effectivePathRadiusMin, value));
+    }
+
+    let lastValidPathRadius = clampPathRadius(Number($dotProperties.path.radius) || 0.55);
+    let pathRadiusInput = String(lastValidPathRadius);
 
     let speedMm: number = 0;
     let speedPx: number = $dotProperties.path.speed
@@ -32,7 +48,54 @@
         speedMm = pxToMm(speedPx, $unitProperties.mmPerPx)
         $dotProperties.path.speed = speedPx;
     }
-    
+
+    $: effectivePathRadiusMin = computeEffectivePathRadiusMin(
+        Number($dotProperties.path.speed) || 0,
+        Number($dotProperties.path.jumpFactor) || 0,
+    );
+
+    $: {
+        const storeRadius = Number($dotProperties.path.radius);
+        if (Number.isFinite(storeRadius)) {
+            const clamped = clampPathRadius(storeRadius);
+            if (clamped !== storeRadius) {
+                $dotProperties.path.radius = clamped;
+            }
+            if (clamped !== lastValidPathRadius) {
+                lastValidPathRadius = clamped;
+                pathRadiusInput = String(clamped);
+            }
+        }
+    }
+
+    function applyPathRadius(value: number): void {
+        const clamped = clampPathRadius(value);
+        lastValidPathRadius = clamped;
+        pathRadiusInput = String(clamped);
+        $dotProperties.path.radius = clamped;
+    }
+
+    function onPathRadiusInput(event: Event): void {
+        const input = event.currentTarget as HTMLInputElement;
+        pathRadiusInput = input.value;
+
+        const parsed = Number(pathRadiusInput);
+        if (Number.isFinite(parsed)) {
+            applyPathRadius(parsed);
+        }
+    }
+
+    function onPathRadiusBlur(): void {
+        const parsed = Number(pathRadiusInput);
+        if (Number.isFinite(parsed)) {
+            applyPathRadius(parsed);
+            return;
+        }
+
+        // Restore the last valid value so bad input cannot break path rendering.
+        applyPathRadius(lastValidPathRadius);
+    }
+
 </script>
 
 <div class="border-2 flex w-full p-2 rounded-xl items-center {$$props.class}">
@@ -43,28 +106,27 @@
             <div class="flex flex-row items-center my-2">
                 <div class="flex flex-col my-2 mr-2 w-full">
                     <label for="movementPath">Movement Path:</label>
-                    <div class="flex flex-row items-center w-full">
-                        <select name="movementPath" id="movementPath" class="select mr-2" bind:value={$dotProperties.path.type}>
-                            <option value="circular">Circular</option>
-                            <option value="lissajous">Lissajous</option>
-                        </select>
+                    <select name="movementPath" id="movementPath" class="select" bind:value={$dotProperties.path.type}>
+                        <option value="circular">Circular</option>
+                        <option value="lissajous">Lissajous</option>
+                    </select>
+                </div>
+            </div>
 
-                        <!-- Show Extra Settings -->
-                        <button class="w-1/12 btn-icon" type="button" on:click={toggleExtraSettings}>
-                            <Icon icon="mdi:cog" class="w-full h-full" />
-                        </button>
-                    </div>
-                </div>
+            <div class="flex flex-col my-2">
+                <label for="pathRadius">Path Radius (%):</label>
+                <input
+                    id="pathRadius"
+                    type="number"
+                    min={effectivePathRadiusMin}
+                    max="1"
+                    step="0.01"
+                    class="input"
+                    value={pathRadiusInput}
+                    on:input={onPathRadiusInput}
+                    on:blur={onPathRadiusBlur}
+                />
             </div>
-            {#if showExtraSettings}
-            <!-- TODO: Make this work for more than just 'circular' -->
-            <div class="transition-all duration-500 ease-in-out" transition:slide>
-                <div class="flex flex-col my-2">
-                    <label for="pathRadius">Path Radius (%):</label>
-                    <input id="pathRadius" type="number" min="0" max="1" step="0.01" class="input" bind:value={$dotProperties.path.radius} />
-                </div>
-            </div>
-            {/if}
 
             <div class="flex flex-col my-2">            
                 <label for="movementSpeed">Movement Speed:</label>
