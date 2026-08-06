@@ -14,6 +14,7 @@
     let frameWidth = 1920;
     let frameHeight = 1200;
     let cameraSwitchToken = 0;
+    let cameraError = "";
     let pendingStart = false;
 
     /**
@@ -90,6 +91,7 @@
         ws.close();
         if (videoStreamUrl) {
             URL.revokeObjectURL(videoStreamUrl);
+            videoStreamUrl = "";
         }
         trackingVisible = false;
         $positionData = { x: 0, y: 0, angle: 0, timestamp: 0 };
@@ -191,8 +193,10 @@
             body: JSON.stringify({ device }),
         });
 
+        const data = await response.json().catch(() => ({}));
+
         if (!response.ok) {
-            throw new Error(`Failed to set camera source (HTTP ${response.status})`);
+            throw new Error(data.message ?? `Failed to set camera source (HTTP ${response.status})`);
         }
     }
 
@@ -228,6 +232,7 @@
             const selectedDevice = $camChoice;
 
             cleanupWebSocket();
+            cameraError = "";
 
             try {
                 await closeCameraSource();
@@ -239,6 +244,7 @@
                 await setCameraSource(selectedDevice);
             } catch (error) {
                 console.error("Camera source set failed:", error);
+                cameraError = error instanceof Error ? error.message : "Failed to set camera source";
                 return;
             }
 
@@ -270,6 +276,10 @@
     {#if $camChoice === "-1"}
         <div class="w-full h-full flex items-center justify-center aspect-square">
             <p class="text-surface-400 text-sm">Please select a camera source</p>
+        </div>
+    {:else if cameraError}
+        <div class="w-full h-full flex items-center justify-center aspect-square px-4 text-center">
+            <p class="text-surface-400 text-sm">{cameraError}</p>
         </div>
     {:else}
         {#if videoStreamUrl}
