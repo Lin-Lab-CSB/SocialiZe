@@ -1,4 +1,5 @@
 import asyncio
+import csv
 import io
 import json
 import mimetypes
@@ -479,11 +480,26 @@ async def upload_file(file: UploadFile = File(...)):
         with open(trajectory_path, 'wb') as buffer:
             shutil.copyfileobj(file.file, buffer)
         
-        # Get how many lines are in the file
+        # Validate trajectory schema and count lines.
+        # Accepted headers include x/y and either frame or coords.
         num_lines = 0
-        with open(trajectory_path, 'r', encoding='utf-8', errors='ignore') as buffer:
-            lines = buffer.readlines()
-            num_lines = len(lines)
+        with open(trajectory_path, 'r', encoding='utf-8', errors='ignore', newline='') as buffer:
+            reader = csv.reader(buffer)
+            header = next(reader, None)
+            if not header:
+                raise HTTPException(status_code=400, detail="CSV file is empty")
+
+            normalized_header = {str(name or "").strip().lower() for name in header}
+            has_xy = "x" in normalized_header and "y" in normalized_header
+            has_frame_like = "frame" in normalized_header or "coords" in normalized_header
+            if not has_xy or not has_frame_like:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid trajectory CSV format. Expected headers with x, y, and frame or coords.",
+                )
+
+            # Include header line in the count
+            num_lines = 1 + sum(1 for _ in reader)
         
         return {
             "filepath": f"/trajectories/{safe_name}",

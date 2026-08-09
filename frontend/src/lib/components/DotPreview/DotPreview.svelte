@@ -12,6 +12,11 @@
         x: number;
         y: number;
         frame: number;
+        coords?: number;
+        X?: number;
+        Y?: number;
+        Frame?: number;
+        Coords?: number;
     };
 
     type TrailPoint = {
@@ -149,11 +154,17 @@
                 dynamicTyping: true,
                 complete: (result) => {
                     // Store the original data
-                    rawdata = result.data.map((d) => ({
-                        x: d.x || 0,
-                        y: d.y || 0,
-                        frame: d.frame,
-                    }));
+                    rawdata = result.data.map((d, idx) => {
+                        const x = Number(d.x ?? d.X ?? 0);
+                        const y = Number(d.y ?? d.Y ?? 0);
+                        const frame = Number(d.frame ?? d.Frame ?? d.coords ?? d.Coords ?? idx);
+
+                        return {
+                            x: Number.isFinite(x) ? x : 0,
+                            y: Number.isFinite(y) ? y : 0,
+                            frame: Number.isFinite(frame) ? frame : idx,
+                        };
+                    });
 
                     // Initial scaling of data
                     scaleData();

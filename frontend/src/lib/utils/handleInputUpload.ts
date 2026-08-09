@@ -54,15 +54,15 @@ export const handleFileUpload = async (file: string | Blob): Promise<{
             numLines: numLines,
         }
     } else {
-        console.error("File upload failed");
+        let errorMessage = "File upload failed";
+        try {
+            const err = await response.json();
+            errorMessage = err?.detail || errorMessage;
+        } catch {
+            // Keep default error message when response body isn't JSON.
+        }
+        throw new Error(errorMessage);
     }
-
-    return {
-        filename: "",
-        filepath: "",
-        filesize: 0,
-        numLines: 0,
-    };
 
 };
 

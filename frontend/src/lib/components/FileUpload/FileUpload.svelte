@@ -44,12 +44,20 @@
                     return;
                 }
 
-                handleFileUpload(file).then((data) => {
-                    $filename = data.filename;
-                    $filesize = data.filesize;
-                    $filelines = data.numLines;
-                    $fileUploaded = true;
-                });
+                handleFileUpload(file)
+                    .then((data) => {
+                        $filename = data.filename;
+                        $filesize = data.filesize;
+                        $filelines = data.numLines;
+                        $fileUploaded = true;
+                    })
+                    .catch((error) => {
+                        $fileUploadText = String(error?.message || "File upload failed");
+                        $fileUploaded = false;
+                        $filename = "";
+                        $filesize = 0;
+                        $filelines = 0;
+                    });
             }
             else if (file) {
                 $fileUploadText = "Error: Please upload a CSV file.";
@@ -91,12 +99,20 @@
                 $filesize = 0;
                 $filelines = 0;
             } else {
-                handleFileUpload(file).then((data) => {
-                    $filename = data.filename;
-                    $filesize = data.filesize;
-                    $filelines = data.numLines;
-                });
-                $fileUploaded = true;
+                handleFileUpload(file)
+                    .then((data) => {
+                        $filename = data.filename;
+                        $filesize = data.filesize;
+                        $filelines = data.numLines;
+                        $fileUploaded = true;
+                    })
+                    .catch((error) => {
+                        $fileUploadText = String(error?.message || "File upload failed");
+                        $fileUploaded = false;
+                        $filename = "";
+                        $filesize = 0;
+                        $filelines = 0;
+                    });
             }
         }
         $fileUploadDragged = false;
