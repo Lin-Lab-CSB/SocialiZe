@@ -4,6 +4,7 @@ import io
 import json
 import mimetypes
 import os
+from datetime import datetime
 from pathlib import Path
 import re
 import shutil
@@ -214,6 +215,11 @@ async def set_camera(source: CamSource):
     print("creating camera source")
     # this part takes a long time
     src = create_camera_source(**cam_args)
+    ws.set_camera_source_info({
+        "selected_device": source.device,
+        "camera_args": cam_args,
+        "configured_at": datetime.now().isoformat(),
+    })
     print("setting camera source")
     # Safely set the camera source using the async swap function
     await ws.async_set_camera_source(src)
@@ -242,6 +248,7 @@ async def close_camera_source():
         from routers import ws as ws_router
         # Use the async swap to safely release and clear the camera source
         await ws_router.async_set_camera_source(None)
+        ws_router.set_camera_source_info({})
         msg = "Success"
     except Exception as e:
         print(f"Error closing camera source: {e}")

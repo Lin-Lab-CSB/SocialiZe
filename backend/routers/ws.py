@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 from datetime import datetime
 from typing import Any, Dict, Optional
@@ -21,6 +22,7 @@ high_res_frame_size = (1920, 1200)  # High-resolution frame size
 
 # Global camera source (initialized by caller or via config)
 camera_source: Optional[CameraSource] = None
+camera_source_info: Dict[str, Any] = {}
 
 # Global tracker defaults. These can be updated through API.
 tracking_config: Dict[str, Any] = {
@@ -76,6 +78,17 @@ def get_camera_source():
     """
     global camera_source
     return camera_source
+
+
+def set_camera_source_info(info: Optional[Dict[str, Any]]) -> None:
+    """Store camera source metadata used to initialize the active camera."""
+    global camera_source_info
+    camera_source_info = dict(info or {})
+
+
+def get_camera_source_info() -> Dict[str, Any]:
+    """Return a copy of camera source metadata for summaries."""
+    return dict(camera_source_info)
 
 
 def set_tracking_config(config_update: Dict[str, Any]) -> Dict[str, Any]:
@@ -214,6 +227,15 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     duration = 0
     video_save_path = ""
     recording_fps = float(DEFAULT_RECORDING_FPS)
+    recording_filename = ""
+    recording_full_path = ""
+    recording_started_at: Optional[datetime] = None
+    stop_reason = "unknown"
+    tracking_enabled_for_run = False
+    tracking_algorithm_used: Optional[str] = None
+    tracking_parameter_set_used: Optional[str] = None
+    tracking_params_used: Dict[str, Any] = {}
+    camera_info_at_start: Dict[str, Any] = {}
     tracking_session: Optional[TrackingSession] = None
     tracking_csv_stem: str = ""
 
@@ -289,7 +311,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                         frame_count += 1
                     else:
                         # Reached duration limit — perform centralized stop/cleanup
-                        await stop_recording_and_export()
+                        await stop_recording_and_export(reason="duration_reached")
 
                 # Convert frame to JPEG for WebSocket transmission
                 try:
@@ -349,6 +371,9 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
         nonlocal frame_count, sender_task, receiver_task, tracking_session, tracking_csv_stem
         nonlocal is_recording, video_writer, start_time, duration, video_save_path
         nonlocal recording_fps
+        nonlocal recording_filename, recording_full_path, recording_started_at
+        nonlocal stop_reason, tracking_enabled_for_run, tracking_algorithm_used
+        nonlocal tracking_parameter_set_used, tracking_params_used, camera_info_at_start
         try:
             while True:
                 message = await websocket.receive_json()
@@ -359,17 +384,32 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                     requested_fps = float(message.get("recording_fps", DEFAULT_RECORDING_FPS))
                     recording_fps = max(1.0, requested_fps)
                     start_time = datetime.now()
+                    recording_started_at = start_time
+                    stop_reason = "in_progress"
                     destination = message.get("recording_directory", message.get("destination", get_default_recording_destination()))
 
                     # Determine the save path for the video
                     video_save_path, filename = setup_video_recording(destination, message)
                     full_video_path = os.path.join(video_save_path, filename)
+                    recording_filename = filename
+                    recording_full_path = full_video_path
                     tracking_csv_stem = filename.replace(".mp4", "")
+
+                    async with camera_lock:
+                        src = camera_source
+                    camera_info_at_start = {
+                        "source_class": type(src).__name__ if src is not None else None,
+                        "source_details": get_camera_source_info(),
+                    }
 
                     video_writer = cv2.VideoWriter(full_video_path, cv2.VideoWriter_fourcc(*'mp4v'), recording_fps, high_res_frame_size)
 
                     use_tracking = bool(message.get("tracking_enabled", tracking_config["enabled"]))
+                    tracking_enabled_for_run = use_tracking
                     tracking_session = None
+                    tracking_algorithm_used = None
+                    tracking_parameter_set_used = None
+                    tracking_params_used = {}
                     if use_tracking:
                         algorithm = str(message.get("tracker_algorithm", tracking_config["algorithm"]))
                         parameter_set = str(message.get("tracker_parameter_set", tracking_config["parameter_set"]))
@@ -381,6 +421,10 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                         per_run_params = message.get("tracker_params", {})
                         if isinstance(per_run_params, dict):
                             merged_params.update(per_run_params)
+
+                        tracking_algorithm_used = algorithm
+                        tracking_parameter_set_used = parameter_set
+                        tracking_params_used = dict(merged_params)
 
                         try:
                             tracker = create_tracker(
@@ -405,7 +449,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
 
                 elif command == "stop" and is_recording:
                     print("Stop command received")
-                    await stop_recording_and_export()
+                    await stop_recording_and_export(reason="manual_stop")
                 else:
                     print("Skipping command. Invalid.")
         except asyncio.CancelledError:
@@ -434,13 +478,29 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                 print(f"Error during cleanup after receive exception: {e2}")
             return
 
-    async def stop_recording_and_export():
-        """Safely stop recording: clear flags, release writer, flush and export logs."""
+    async def stop_recording_and_export(reason: str = "unknown"):
+        """Safely stop recording and export video-adjacent artifacts, including metadata."""
         nonlocal is_recording, video_writer, video_save_path, start_time
         nonlocal tracking_session, tracking_csv_stem
+        nonlocal recording_filename, recording_full_path, recording_started_at
+        nonlocal stop_reason, tracking_enabled_for_run, tracking_algorithm_used
+        nonlocal tracking_parameter_set_used, tracking_params_used, camera_info_at_start
+
         # If nothing to do, return
         if not is_recording and (video_writer is None):
             return
+
+        stop_reason = reason
+        stop_time = datetime.now()
+        started_at = recording_started_at
+        elapsed_seconds = (stop_time - started_at).total_seconds() if started_at is not None else None
+
+        output_files: Dict[str, Optional[str]] = {
+            "video": recording_filename or None,
+            "frame_log_csv": None,
+            "tracking_csv": None,
+            "summary_json": None,
+        }
 
         is_recording = False
         start_time = None
@@ -469,20 +529,67 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                 csv_path = os.path.join(video_save_path, csv_filename)
                 await logger.export_to_csv(csv_path)
                 await logger.clear_database()
+                output_files["frame_log_csv"] = csv_filename
                 print(f"Exported logs to {csv_path}")
 
+                tracked_rows = 0
                 if tracking_session is not None:
+                    tracked_rows = len(tracking_session.rows)
                     tracking_csv = os.path.join(
                         video_save_path,
                         f"{tracking_csv_stem}_{tracking_session.algorithm}_{tracking_session.parameter_set}_tracking.csv",
                     )
                     await _run_blocking(tracking_session.export_csv, tracking_csv)
+                    output_files["tracking_csv"] = os.path.basename(tracking_csv)
                     print(f"Exported tracking to {tracking_csv}")
+
+                summary_filename = f"{tracking_csv_stem}_summary.json" if tracking_csv_stem else "recording_summary.json"
+                summary_path = os.path.join(video_save_path, summary_filename)
+                output_files["summary_json"] = summary_filename
+
+                summary_payload: Dict[str, Any] = {
+                    "recording": {
+                        "filename": recording_filename,
+                        "full_path": recording_full_path,
+                        "destination": video_save_path,
+                        "requested_duration_s": duration,
+                        "actual_recorded_frames": frame_count,
+                        "recording_fps": recording_fps,
+                        "high_res_frame_size": {
+                            "width": high_res_frame_size[0],
+                            "height": high_res_frame_size[1],
+                        },
+                        "started_at": started_at.isoformat() if started_at else None,
+                        "stopped_at": stop_time.isoformat(),
+                        "elapsed_s": elapsed_seconds,
+                        "stop_reason": stop_reason,
+                    },
+                    "tracker": {
+                        "enabled": tracking_enabled_for_run,
+                        "algorithm": tracking_algorithm_used,
+                        "parameter_set": tracking_parameter_set_used,
+                        "params": tracking_params_used,
+                        "tracked_rows": tracked_rows,
+                    },
+                    "camera": camera_info_at_start,
+                    "artifacts": output_files,
+                }
+
+                await _run_blocking(_write_json_file, summary_path, summary_payload)
+                print(f"Exported summary to {summary_path}")
         except Exception as e:
             print(f"Error exporting/clearing logs: {e}")
         finally:
             tracking_session = None
             tracking_csv_stem = ""
+            recording_filename = ""
+            recording_full_path = ""
+            recording_started_at = None
+            tracking_enabled_for_run = False
+            tracking_algorithm_used = None
+            tracking_parameter_set_used = None
+            tracking_params_used = {}
+            camera_info_at_start = {}
 
     # Start receiver first so it exists before sender begins sending
     receiver_task = asyncio.create_task(receive_messages())
@@ -538,3 +645,8 @@ def setup_video_recording(destination, message):
         video_file_name += ".mp4"
 
     return dest_folder, video_file_name
+
+
+def _write_json_file(path: str, payload: Dict[str, Any]) -> None:
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, indent=2)
