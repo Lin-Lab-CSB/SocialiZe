@@ -644,6 +644,15 @@ def setup_video_recording(destination, message):
     if not video_file_name.endswith(".mp4"):
         video_file_name += ".mp4"
 
+    # Avoid overwriting existing recordings by adding numeric suffixes.
+    base_name, ext = os.path.splitext(video_file_name)
+    candidate = video_file_name
+    suffix = 1
+    while os.path.exists(os.path.join(dest_folder, candidate)):
+        candidate = f"{base_name} ({suffix}){ext}"
+        suffix += 1
+    video_file_name = candidate
+
     return dest_folder, video_file_name
 
 
