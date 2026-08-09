@@ -7,7 +7,6 @@
     import StimulusShape from "$lib/components/Stimulus/StimulusShape.svelte";
 
     export let baseDotRadius: number = 5; // Base value for dot radius
-    export let fps: number = 25;
 
     type DataPoint = {
         x: number;
@@ -46,9 +45,13 @@
     let divWidth: number = 400;
     let pathData: string = "";
 
-    let frameskip: number = Math.round($dotProperties.path.jumpFactor * fps);
+    let trajectoryFps: number = Number($dotProperties.test.recordingFps) || 25;
+    let frameskip: number = Math.max(1, Math.round($dotProperties.path.jumpFactor * trajectoryFps));
 
-    $: {frameskip = Math.round($dotProperties.path.jumpFactor * fps);}
+    $: {
+        trajectoryFps = Number($dotProperties.test.recordingFps) || 25;
+        frameskip = Math.max(1, Math.round($dotProperties.path.jumpFactor * trajectoryFps));
+    }
 
     /**
      * This reactive statement updates the SVG size, center, dot radius, and scales the data points
@@ -259,7 +262,7 @@
 
     /**
      * Animates the dot based on the current index and data.
-     * One full pass through the data takes data.length / frameskip * jumpFactor = data.length/fps seconds
+    * One full pass through the data takes data.length / frameskip * jumpFactor ~= data.length / trajectoryFps seconds.
      * 
      * @returns void
      */

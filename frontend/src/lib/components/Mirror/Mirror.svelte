@@ -3,6 +3,7 @@
     import { type Writable, writable } from "svelte/store";
     // import { stimulus } from "$lib/stores/stimulus";
     import StimulusShape from "$lib/components/Stimulus/StimulusShape.svelte";
+    import { dotProperties } from "$lib/stores/dotTestStore";
 
     let dotElement: SVGCircleElement;
     let stickElement: SVGRectElement;
@@ -33,8 +34,8 @@
     }[] = [];
     export let logPositionData: boolean = false;
 
-    const FPS: number = 20;
-    const FRAME_TIME: number = 1000 / FPS;
+    let fps: number = Number($dotProperties.test.recordingFps) || 25;
+    let FRAME_TIME: number = 1000 / fps;
     let frameNumber: number = 0;
     let frameTimeElapsed: number = 0;
 
@@ -53,8 +54,14 @@
     let dotElement2: SVGCircleElement;
 
     // Get the time per frame in MS (approx 33.33ms)
-    const TIME_PER_FRAME: number = 1000 / FPS;
+    let TIME_PER_FRAME: number = 1000 / fps;
     const TOTAL_TIME_MS: number = totalTime * 1000;
+
+    $: {
+        fps = Number($dotProperties.test.recordingFps) || 25;
+        FRAME_TIME = 1000 / fps;
+        TIME_PER_FRAME = 1000 / fps;
+    }
 
     let transitionStarted = false;
 

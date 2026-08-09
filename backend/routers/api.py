@@ -190,7 +190,7 @@ async def set_camera(source: CamSource):
                 'source_type': 'pyspin',
                 'camera_index': 0,
                 'config': {
-                    'fps': 20,
+                    'fps': 25,
                     'roi': (224, 224, 1600, 1600),
                     'white_balance': {'Red': 1.18, 'Blue': 1.46},
                 }
@@ -202,7 +202,7 @@ async def set_camera(source: CamSource):
             'device': device - 1,
             'api_preference': api_preference,
             'config': {
-                'fps': 20,
+                'fps': 25,
                 'width': 1920,
                 'height': 1200,
                 # 'brightness': 128,

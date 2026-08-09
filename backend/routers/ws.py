@@ -16,7 +16,7 @@ from tracking import DEFAULT_TRACKER_PRESETS, TRACKER_ALGORITHMS, TrackingSessio
 
 router = APIRouter()
 
-frame_rate = 20  # Frame rate
+DEFAULT_RECORDING_FPS = 25  # Frame rate used for recording and tracking timestamps
 high_res_frame_size = (1920, 1200)  # High-resolution frame size
 
 # Global camera source (initialized by caller or via config)
@@ -200,7 +200,7 @@ def get_default_recording_destination() -> str:
     """Return the default recording path relative to the user's Documents folder."""
     return os.path.join("socialiZe", "recordings")
 
-# NOTE: if camera runs at <20 fps, the recording will not be at the correct fps
+# NOTE: if camera runs below the configured recording fps, output timing will drift.
 @router.websocket("/camera-feed")
 async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = Depends(get_logger)):
     await websocket.accept()
@@ -213,6 +213,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     start_time: Optional[datetime] = None
     duration = 0
     video_save_path = ""
+    recording_fps = float(DEFAULT_RECORDING_FPS)
     tracking_session: Optional[TrackingSession] = None
     tracking_csv_stem: str = ""
 
@@ -235,7 +236,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                         tracking_result = tracking_session.process(
                             frame=high_res_frame,
                             frame_idx=frame_count,
-                            time_s=frame_count / frame_rate,
+                            time_s=frame_count / recording_fps,
                         )
                     except Exception as track_err:
                         print(f"Tracking error: {track_err}")
@@ -257,8 +258,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                     cv2.circle(frame_to_display, (x_preview, y_preview), radius=8, color=(0, 0, 255), thickness=2)
 
                 if is_recording:
-                    print(f"frame rate: {frame_rate},  duration: {duration},  frame count: {frame_count}")
-                    if frame_count < frame_rate * duration:
+                    print(f"frame rate: {recording_fps},  duration: {duration},  frame count: {frame_count}")
+                    if frame_count < recording_fps * duration:
                         # Capture the timestamp when the frame is processed
                         timestamp = datetime.now()
                         # Asynchronously log the frame with the captured timestamp
@@ -347,6 +348,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     async def receive_messages():
         nonlocal frame_count, sender_task, receiver_task, tracking_session, tracking_csv_stem
         nonlocal is_recording, video_writer, start_time, duration, video_save_path
+        nonlocal recording_fps
         try:
             while True:
                 message = await websocket.receive_json()
@@ -354,6 +356,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                 command = message.get("command", "")
                 if command == "start" and not is_recording:
                     duration = int(message.get("duration", 0))
+                    requested_fps = float(message.get("recording_fps", DEFAULT_RECORDING_FPS))
+                    recording_fps = max(1.0, requested_fps)
                     start_time = datetime.now()
                     destination = message.get("recording_directory", message.get("destination", get_default_recording_destination()))
 
@@ -362,7 +366,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                     full_video_path = os.path.join(video_save_path, filename)
                     tracking_csv_stem = filename.replace(".mp4", "")
 
-                    video_writer = cv2.VideoWriter(full_video_path, cv2.VideoWriter_fourcc(*'mp4v'), frame_rate, high_res_frame_size)
+                    video_writer = cv2.VideoWriter(full_video_path, cv2.VideoWriter_fourcc(*'mp4v'), recording_fps, high_res_frame_size)
 
                     use_tracking = bool(message.get("tracking_enabled", tracking_config["enabled"]))
                     tracking_session = None
