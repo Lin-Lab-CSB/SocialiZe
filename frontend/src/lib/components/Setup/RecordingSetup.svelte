@@ -172,6 +172,9 @@
             }, Math.max(0, stimulusDelay + recordingDuration) * 1000 + 250);
         }
 
+        // Send the latest settings before the popout starts its countdown.
+        sendPopoutInitMessage();
+
         // Send the "START_REC" message to the popout window
         if ($popoutWindow && !$popoutWindow.closed) {
             $popoutWindow.postMessage({
@@ -300,6 +303,54 @@
 
     $: trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
 
+    function sendPopoutInitMessage(): void {
+        if (!$popoutWindow || $popoutWindow.closed) {
+            return;
+        }
+
+        switch (windowType) {
+            case "file":
+                $popoutWindow.postMessage({
+                    type: "INIT1",
+                    destination: $directoryName,
+                    recFile: ($recordingName || "recording.mp4").endsWith(".mp4") ? $recordingName : `${$recordingName || "recording"}.mp4`,
+                    pathFile: $dotProperties.trajectory_filename,
+                    duration: recordingDuration,
+                    stimulusDelay: stimulusDelay,
+                    colour: $dotProperties.colour,
+                    radius: $dotProperties.radius,
+                });
+                break;
+            case "dot":
+                $popoutWindow.postMessage({
+                    type: "INIT2",
+                    destination: $directoryName,
+                    recFile: ($recordingName || "recording.mp4").endsWith(".mp4") ? $recordingName : `${$recordingName || "recording"}.mp4`,
+                    pathFile: $dotProperties.trajectory_filename,
+                    duration: recordingDuration,
+                    stimulusDelay: stimulusDelay,
+                    colour: $dotProperties.colour,
+                    radius: $dotProperties.radius,
+                    pathType: $dotProperties.path.type,
+                    pathRadius: $dotProperties.path.radius,
+                    pathA: $dotProperties.path.a,
+                    pathB: $dotProperties.path.b,
+                    pathXFrequency: $dotProperties.path.xFrequency,
+                    pathYFrequency: $dotProperties.path.yFrequency,
+                    pathSpeed: $dotProperties.path.speed,
+                    pathDirection: $dotProperties.path.direction,
+                });
+                break;
+            default:
+                $popoutWindow.postMessage({
+                    type: "INIT",
+                    colour: $dotProperties.colour,
+                    radius: $dotProperties.radius,
+                });
+                break;
+        }
+    }
+
     function openStimulusWindow(): void {
         // Change the URL based on the window type
         let url = "";
@@ -363,49 +414,8 @@
                 // Send the 'INIT' message to the popout window
                 if ($popoutWindow) {
                     console.log("POPOUT_OPENED message received");
-
-                    switch (windowType) {
-                        case "file":
-                            $popoutWindow.postMessage({
-                                type: "INIT1",
-                                destination: $directoryName,
-                                recFile: ($recordingName || "recording.mp4").endsWith(".mp4") ? $recordingName : `${$recordingName || "recording"}.mp4`,
-                                pathFile: $dotProperties.trajectory_filename,
-                                duration: recordingDuration,
-                                stimulusDelay: stimulusDelay,
-                                colour: $dotProperties.colour,
-                                radius: $dotProperties.radius,
-                            });
-                            break;
-                        case "dot":
-                            $popoutWindow.postMessage({
-                                type: "INIT2",
-                                destination: $directoryName,
-                                recFile: ($recordingName || "recording.mp4").endsWith(".mp4") ? $recordingName : `${$recordingName || "recording"}.mp4`,
-                                pathFile: $dotProperties.trajectory_filename,
-                                duration: recordingDuration,
-                                stimulusDelay: stimulusDelay,
-                                colour: $dotProperties.colour,
-                                radius: $dotProperties.radius,
-                                pathType: $dotProperties.path.type,
-                                pathRadius: $dotProperties.path.radius,
-                                pathA: $dotProperties.path.a,
-                                pathB: $dotProperties.path.b,
-                                pathXFrequency: $dotProperties.path.xFrequency,
-                                pathYFrequency: $dotProperties.path.yFrequency,
-                                pathSpeed: $dotProperties.path.speed,
-                                pathDirection: $dotProperties.path.direction,
-                            });
-                            break;
-                        default:
-                            $popoutWindow.postMessage({
-                                type: "INIT",
-                                colour: $dotProperties.colour,
-                                radius: $dotProperties.radius,
-                            });
-                            break;
-                    }
-
+                    $popoutOpened = true;
+                    sendPopoutInitMessage();
                 }
             } else if (event.data.type === "START_REC") {
                 console.log("START_REC message received");
