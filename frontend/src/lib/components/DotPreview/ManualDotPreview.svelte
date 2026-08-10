@@ -76,7 +76,13 @@
     }
 
     // Update angle between jumps (calculated with trig)
-    $: $dotProperties.path.angle = computePathAngleDegrees();
+
+    $: {
+        $dotProperties.path.speed; // Update when speed changes
+        $dotProperties.path.jumpFactor;
+        $dotProperties.path.radius,
+        $dotProperties.path.angle = computePathAngleDegrees();
+    }
 
     let rand: () => number;
 
