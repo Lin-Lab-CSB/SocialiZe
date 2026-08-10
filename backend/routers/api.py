@@ -216,12 +216,12 @@ async def set_camera(source: CamSource):
         print("creating camera source")
         # this part takes a long time
         src = create_camera_source(**cam_args)
-        print("setting camera source")
         ws.set_camera_source_info({
             "selected_device": source.device,
             "camera_args": cam_args,
             "configured_at": datetime.now().isoformat(),
         })
+        print("setting camera source")
         # Safely set the camera source using the async swap function
         await ws.async_set_camera_source(src)
     except Exception as e:

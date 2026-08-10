@@ -124,5 +124,7 @@ def get_cv_cam_sources() -> List[int]:
                 cap.release()
         except Exception:
             print(f"No camera at index {i}")
+        finally:
+            cap.release()
     return arr
 
