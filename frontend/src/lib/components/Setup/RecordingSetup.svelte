@@ -12,6 +12,12 @@
     import { Accordion, AccordionItem } from "@skeletonlabs/skeleton";
     import { recordingStatus, recordingCommand } from "$lib/stores/statusStore";
     import { isPathReset } from "$lib/stores/dotState";
+    import {
+        buildTrackerParams,
+        getTrackerPresetDefaults,
+        type TrackerAlgorithm,
+        type TrackerParameterSet,
+    } from "$lib/helpers/trackingParams";
 
     const API_BASE_URL = "http://127.0.0.1:8000";
 
@@ -30,8 +36,8 @@
     let adaptationDuration: number = 0;
     let stimulusDelay: number = 0;
     let trackingEnabled: boolean = true;
-    let trackerAlgorithm: "will" | "pauline" = "will";
-    let trackerParameterSet: "set1_sensitive" | "set2_balanced" | "set3_strict" = "set2_balanced";
+    let trackerAlgorithm: TrackerAlgorithm = "will";
+    let trackerParameterSet: TrackerParameterSet = "set2_balanced";
     let trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
 
     let isStartButtonDisabled = true;
@@ -181,104 +187,11 @@
                 destination: targetDirectory,
                 tracker_algorithm: trackerAlgorithm,
                 tracker_parameter_set: trackerParameterSet,
-                tracker_params: buildTrackerParams(),
+                tracker_params: buildTrackerParams(trackerAlgorithm, trackerParams),
             });
         }
         
         // $isPathReset = true;
-    }
-
-    function getTrackerPresetDefaults(
-        algorithm: "will" | "pauline",
-        preset: "set1_sensitive" | "set2_balanced" | "set3_strict",
-    ) {
-        if (algorithm === "pauline") {
-            switch (preset) {
-                case "set1_sensitive":
-                    return {
-                        mog2History: 1000,
-                        mog2Threshold: 4,
-                        minArea: 10,
-                        maxArea: 10000,
-                        maxJump: 300,
-                        detectShadows: true,
-                    };
-                case "set3_strict":
-                    return {
-                        mog2History: 1000,
-                        mog2Threshold: 12,
-                        minArea: 10,
-                        maxArea: 10000,
-                        maxJump: 300,
-                        detectShadows: true,
-                    };
-                default:
-                    return {
-                        mog2History: 1000,
-                        mog2Threshold: 8,
-                        minArea: 10,
-                        maxArea: 10000,
-                        maxJump: 300,
-                        detectShadows: true,
-                    };
-            }
-        }
-
-        switch (preset) {
-            case "set1_sensitive":
-                return {
-                    thresholdValue: 16,
-                    minArea: 10,
-                    maxArea: 10000,
-                    maxJump: 500,
-                    holdFrames: 20,
-                    numBgFrames: 300,
-                    kernelSize: 3,
-                };
-            case "set3_strict":
-                return {
-                    thresholdValue: 24,
-                    minArea: 10,
-                    maxArea: 10000,
-                    maxJump: 500,
-                    holdFrames: 20,
-                    numBgFrames: 300,
-                    kernelSize: 3,
-                };
-            default:
-                return {
-                    thresholdValue: 20,
-                    minArea: 10,
-                    maxArea: 10000,
-                    maxJump: 500,
-                    holdFrames: 20,
-                    numBgFrames: 300,
-                    kernelSize: 3,
-                };
-        }
-    }
-
-    function buildTrackerParams(): Record<string, number | boolean> {
-        if (trackerAlgorithm === "pauline") {
-            return {
-                MOG2_HISTORY: trackerParams.mog2History,
-                MOG2_THRESHOLD: trackerParams.mog2Threshold,
-                MIN_AREA: trackerParams.minArea,
-                MAX_AREA: trackerParams.maxArea,
-                MAX_JUMP: trackerParams.maxJump,
-                DETECT_SHADOWS: trackerParams.detectShadows,
-            };
-        }
-
-        return {
-            THRESHOLD_VALUE: trackerParams.thresholdValue,
-            MIN_AREA: trackerParams.minArea,
-            MAX_AREA: trackerParams.maxArea,
-            MAX_JUMP: trackerParams.maxJump,
-            HOLD_FRAMES: trackerParams.holdFrames,
-            NUM_BG_FRAMES: trackerParams.numBgFrames,
-            KERNEL_SIZE: trackerParams.kernelSize,
-        };
     }
 
     function syncTrackingConfig(): void {
@@ -291,7 +204,7 @@
                 enabled: trackingEnabled,
                 algorithm: trackerAlgorithm,
                 parameter_set: trackerParameterSet,
-                params: buildTrackerParams(),
+                params: buildTrackerParams(trackerAlgorithm, trackerParams),
             }),
         }).catch((error) => {
             console.error("Failed to sync tracking config:", error);
