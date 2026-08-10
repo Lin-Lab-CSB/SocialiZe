@@ -1,8 +1,10 @@
 import asyncio
+import csv
 import io
 import json
 import mimetypes
 import os
+from datetime import datetime
 from pathlib import Path
 import re
 import shutil
@@ -190,7 +192,7 @@ async def set_camera(source: CamSource):
                 'source_type': 'pyspin',
                 'camera_index': 0,
                 'config': {
-                    'fps': 20,
+                    'fps': 25,
                     'roi': (224, 224, 1600, 1600),
                     'white_balance': {'Red': 1.18, 'Blue': 1.46},
                 }
@@ -202,7 +204,7 @@ async def set_camera(source: CamSource):
             'device': device - 1,
             'api_preference': api_preference,
             'config': {
-                'fps': 20,
+                'fps': 25,
                 'width': 1920,
                 'height': 1200,
                 # 'brightness': 128,
@@ -215,6 +217,11 @@ async def set_camera(source: CamSource):
         # this part takes a long time
         src = create_camera_source(**cam_args)
         print("setting camera source")
+        ws.set_camera_source_info({
+            "selected_device": source.device,
+            "camera_args": cam_args,
+            "configured_at": datetime.now().isoformat(),
+        })
         # Safely set the camera source using the async swap function
         await ws.async_set_camera_source(src)
     except Exception as e:
@@ -249,6 +256,7 @@ async def close_camera_source():
         from routers import ws as ws_router
         # Use the async swap to safely release and clear the camera source
         await ws_router.async_set_camera_source(None)
+        ws_router.set_camera_source_info({})
         msg = "Success"
     except Exception as e:
         print(f"Error closing camera source: {e}")
@@ -487,11 +495,26 @@ async def upload_file(file: UploadFile = File(...)):
         with open(trajectory_path, 'wb') as buffer:
             shutil.copyfileobj(file.file, buffer)
         
-        # Get how many lines are in the file
+        # Validate trajectory schema and count lines.
+        # Accepted headers include x/y and either frame or coords.
         num_lines = 0
-        with open(trajectory_path, 'r', encoding='utf-8', errors='ignore') as buffer:
-            lines = buffer.readlines()
-            num_lines = len(lines)
+        with open(trajectory_path, 'r', encoding='utf-8', errors='ignore', newline='') as buffer:
+            reader = csv.reader(buffer)
+            header = next(reader, None)
+            if not header:
+                raise HTTPException(status_code=400, detail="CSV file is empty")
+
+            normalized_header = {str(name or "").strip().lower() for name in header}
+            has_xy = "x" in normalized_header and "y" in normalized_header
+            has_frame_like = "frame" in normalized_header or "coords" in normalized_header
+            if not has_xy or not has_frame_like:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid trajectory CSV format. Expected headers with x, y, and frame or coords.",
+                )
+
+            # Include header line in the count
+            num_lines = 1 + sum(1 for _ in reader)
         
         return {
             "filepath": f"/trajectories/{safe_name}",

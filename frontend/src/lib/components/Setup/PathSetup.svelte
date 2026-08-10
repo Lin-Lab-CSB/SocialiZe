@@ -97,6 +97,11 @@
         applyPathRadius(lastValidPathRadius);
     }
 
+    function setJumpFactorToFrameInterval(): void {
+        const fps = Math.max(1, Number($dotProperties.test.recordingFps) || 25);
+        $dotProperties.path.jumpFactor = Number((1 / fps).toFixed(4));
+    }
+
 </script>
 
 <div class="border-2 flex w-full p-2 rounded-xl items-center {$$props.class}">
@@ -177,7 +182,14 @@
         {/if}
         <div class="flex flex-col my-2">
             <label for="movementSpeed">Jump Factor (seconds):</label>
-            <input id="movementSpeed" type="number" min="0" max="1" step="0.01" class="input" bind:value={$dotProperties.path.jumpFactor} />
+            <input id="movementSpeed" type="number" min="0" max="1" step="0.001" class="input" bind:value={$dotProperties.path.jumpFactor} />
+            <button
+                type="button"
+                class="btn btn-sm variant-outline mt-2"
+                on:click={setJumpFactorToFrameInterval}
+            >
+                Use 1/FPS ({(1 / Math.max(1, Number($dotProperties.test.recordingFps) || 25)).toFixed(4)} s)
+            </button>
         </div>
     </div>
 </div>

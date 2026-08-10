@@ -89,7 +89,7 @@ DEFAULT_CAMERA_CONFIG = {
     'source_type': 'opencv',
     'device': 0,
     'config': {
-        'fps': 20,
+        'fps': 25,
         'width': 1920,
         'height': 1200,
         # 'brightness': 128,

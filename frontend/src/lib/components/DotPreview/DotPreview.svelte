@@ -7,12 +7,16 @@
     import StimulusShape from "$lib/components/Stimulus/StimulusShape.svelte";
 
     export let baseDotRadius: number = 5; // Base value for dot radius
-    export let fps: number = 25;
 
     type DataPoint = {
         x: number;
         y: number;
         frame: number;
+        coords?: number;
+        X?: number;
+        Y?: number;
+        Frame?: number;
+        Coords?: number;
     };
 
     type TrailPoint = {
@@ -46,9 +50,13 @@
     let divWidth: number = 400;
     let pathData: string = "";
 
-    let frameskip: number = Math.round($dotProperties.path.jumpFactor * fps);
+    let trajectoryFps: number = Number($dotProperties.test.recordingFps) || 25;
+    let frameskip: number = Math.max(1, Math.round($dotProperties.path.jumpFactor * trajectoryFps));
 
-    $: {frameskip = Math.round($dotProperties.path.jumpFactor * fps);}
+    $: {
+        trajectoryFps = Number($dotProperties.test.recordingFps) || 25;
+        frameskip = Math.max(1, Math.round($dotProperties.path.jumpFactor * trajectoryFps));
+    }
 
     /**
      * This reactive statement updates the SVG size, center, dot radius, and scales the data points
@@ -146,11 +154,17 @@
                 dynamicTyping: true,
                 complete: (result) => {
                     // Store the original data
-                    rawdata = result.data.map((d) => ({
-                        x: d.x || 0,
-                        y: d.y || 0,
-                        frame: d.frame,
-                    }));
+                    rawdata = result.data.map((d, idx) => {
+                        const x = Number(d.x ?? d.X ?? 0);
+                        const y = Number(d.y ?? d.Y ?? 0);
+                        const frame = Number(d.frame ?? d.Frame ?? d.coords ?? d.Coords ?? idx);
+
+                        return {
+                            x: Number.isFinite(x) ? x : 0,
+                            y: Number.isFinite(y) ? y : 0,
+                            frame: Number.isFinite(frame) ? frame : idx,
+                        };
+                    });
 
                     // Initial scaling of data
                     scaleData();
@@ -259,7 +273,7 @@
 
     /**
      * Animates the dot based on the current index and data.
-     * One full pass through the data takes data.length / frameskip * jumpFactor = data.length/fps seconds
+    * One full pass through the data takes data.length / frameskip * jumpFactor ~= data.length / trajectoryFps seconds.
      * 
      * @returns void
      */

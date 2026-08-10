@@ -30,7 +30,8 @@ export const dotProperties = writable(
             destination: "",
             arenaRadius: 1,
             speed: 0.01,
-            history: false
+            history: false,
+            recordingFps: 25,
         },
         initial: {
             position: { x: 0, y: 0 },

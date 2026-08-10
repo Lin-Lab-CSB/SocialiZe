@@ -105,8 +105,15 @@
             let filename: string = $dotProperties.test.filename;
             let duration: number = $dotProperties.test.duration;
             let destination: string = $dotProperties.test.destination;
+            let recordingFps: number = Number($dotProperties.test.recordingFps) || 25;
 
-            ws.send(JSON.stringify({ command: "start", recording_name: filename, duration: duration, recording_directory: destination }));
+            ws.send(JSON.stringify({
+                command: "start",
+                recording_name: filename,
+                duration: duration,
+                recording_directory: destination,
+                recording_fps: recordingFps,
+            }));
             pendingStart = false;
 
             // Post a message to the popout window of the filename and duration
