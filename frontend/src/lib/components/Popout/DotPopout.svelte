@@ -90,9 +90,10 @@
         // Start the delay countdown
         $remainingTime = stimulusDelay;
         let countdown = setInterval(() => {
-            if ($remainingTime > 0) {
+            if ($remainingTime > 1) {
                 $remainingTime -= 1;
             } else {
+                $remainingTime = 0;
                 clearInterval(countdown);
                 // // To tell the preview to reset the path
                     window.opener.postMessage(
@@ -104,7 +105,7 @@
                     );
                 // Once the delay is over, start the duration countdown
                 $isStimulusVisible = true;
-                $remainingTime = $duration - stimulusDelay;
+                $remainingTime = $duration;
 
                 logPositionData = true;
 
@@ -112,6 +113,7 @@
                     if ($remainingTime > 0) {
                         $remainingTime -= 1;
                     } else {
+                        $remainingTime = 0;
                         logPositionData = false;
                         $isStimulusVisible = false;
                         clearInterval(countdown);
@@ -127,7 +129,7 @@
                     }
                 }, 1000);
             }
-        }, 1000);
+        }, stimulusDelay === 0 ? 0 : 1000);
     }
 
     /**
