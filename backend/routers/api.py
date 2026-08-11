@@ -19,7 +19,12 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from camera_config import get_default_camera_source, get_cv_cam_sources, create_camera_source
 import cv2
-from tracking import TrackingSession, create_tracker
+from tracking import (
+    TrackingSession,
+    create_tracker,
+    get_tracker_algorithm_label,
+    get_tracker_algorithm_slug,
+)
 
 router = APIRouter()
 
@@ -342,7 +347,7 @@ def _run_offline_tracking(request: OfflineTrackingRequest) -> Dict[str, Any]:
 
         os.makedirs("trajectories", exist_ok=True)
         stem = os.path.splitext(os.path.basename(request.video_filename))[0]
-        output_filename = f"{stem}_{algorithm}_{parameter_set}_tracking.csv"
+        output_filename = f"{stem}_{get_tracker_algorithm_slug(algorithm)}_{parameter_set}_tracking.csv"
         output_path = os.path.join("trajectories", output_filename)
         session.export_csv(output_path)
 
@@ -354,6 +359,7 @@ def _run_offline_tracking(request: OfflineTrackingRequest) -> Dict[str, Any]:
             "processed_frames": frame_idx,
             "tracked_rows": len(session.rows),
             "algorithm": algorithm,
+            "algorithm_label": get_tracker_algorithm_label(algorithm),
             "parameter_set": parameter_set,
         }
     finally:

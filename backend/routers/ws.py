@@ -9,7 +9,14 @@ import numpy as np
 from fastapi import APIRouter, WebSocket, Depends
 from FrameLogger import AsyncFrameLogger
 from cam_sources.CameraSource import CameraSource
-from tracking import DEFAULT_TRACKER_PRESETS, TRACKER_ALGORITHMS, TrackingSession, create_tracker
+from tracking import (
+    DEFAULT_TRACKER_PRESETS,
+    TRACKER_ALGORITHMS,
+    TrackingSession,
+    create_tracker,
+    get_tracker_algorithm_label,
+    get_tracker_algorithm_slug,
+)
 
 # Import for backward compatibility; typically you'd initialize from config or endpoint parameter
 # from PySpinCameraSource import PySpinCameraSource
@@ -537,7 +544,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                     tracked_rows = len(tracking_session.rows)
                     tracking_csv = os.path.join(
                         video_save_path,
-                        f"{tracking_csv_stem}_{tracking_session.algorithm}_{tracking_session.parameter_set}_tracking.csv",
+                        f"{tracking_csv_stem}_{get_tracker_algorithm_slug(tracking_session.algorithm)}_{tracking_session.parameter_set}_tracking.csv",
                     )
                     await _run_blocking(tracking_session.export_csv, tracking_csv)
                     output_files["tracking_csv"] = os.path.basename(tracking_csv)
@@ -566,7 +573,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                     },
                     "tracker": {
                         "enabled": tracking_enabled_for_run,
-                        "algorithm": tracking_algorithm_used,
+                        "algorithm": get_tracker_algorithm_label(tracking_algorithm_used) if tracking_algorithm_used else None,
+                        "algorithm_key": tracking_algorithm_used,
                         "parameter_set": tracking_parameter_set_used,
                         "params": tracking_params_used,
                         "tracked_rows": tracked_rows,

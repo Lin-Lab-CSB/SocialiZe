@@ -11,6 +11,11 @@ TRACKER_ALGORITHMS = {
     "pauline": PaulineTracker,
 }
 
+TRACKER_ALGORITHM_LABELS = {
+    "will": "Basic",
+    "pauline": "Enhanced",
+}
+
 DEFAULT_TRACKER_PRESETS: Dict[str, Dict[str, Dict[str, Any]]] = {
     "will": {
         "set1_sensitive": {
@@ -53,6 +58,16 @@ DEFAULT_TRACKER_PRESETS: Dict[str, Dict[str, Dict[str, Any]]] = {
         },
     },
 }
+
+
+def get_tracker_algorithm_label(algorithm: str) -> str:
+    algo = (algorithm or "").lower()
+    return TRACKER_ALGORITHM_LABELS.get(algo, algorithm)
+
+
+def get_tracker_algorithm_slug(algorithm: str) -> str:
+    label = get_tracker_algorithm_label(algorithm)
+    return label.strip().lower().replace(" ", "_")
 
 
 def create_tracker(algorithm: str, parameter_set: str = "set2_balanced", overrides: Optional[Dict[str, Any]] = None) -> TrackerBase:

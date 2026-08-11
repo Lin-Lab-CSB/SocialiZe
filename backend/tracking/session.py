@@ -7,6 +7,7 @@ from typing import Dict, List
 import numpy as np
 
 from .base import TrackerBase
+from .factory import get_tracker_algorithm_label
 from .models import TrackingResult
 
 
@@ -23,7 +24,7 @@ class TrackingSession:
             return None
 
         row = result.to_dict()
-        row["algorithm"] = self.algorithm
+        row["algorithm"] = get_tracker_algorithm_label(self.algorithm)
         row["parameter_set"] = self.parameter_set
         self.rows.append(row)
         return result
