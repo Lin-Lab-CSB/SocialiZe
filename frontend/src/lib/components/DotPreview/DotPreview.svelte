@@ -35,8 +35,8 @@
     let svgSize: number;
     let svgCenter: number;
     let currentIndex: number = 0;
-    let dotElement: SVGCircleElement;
-    let dotElementFlipped: SVGCircleElement;
+    let dotElement: SVGCircleElement | undefined;
+    let dotElementFlipped: SVGCircleElement | undefined;
     let animationInterval: number | NodeJS.Timeout | undefined;
     const text: Writable<string> = writable("");
     let previousPosition: { x: number; y: number } | null = null;
@@ -217,7 +217,7 @@
      */
     function updateTrail(
         currentData: DataPoint,
-        dotElement: SVGCircleElement,
+        dotElement?: SVGCircleElement,
         syncToStorage: boolean = true,
     ): void {
         if ($dotProperties.test.history) {

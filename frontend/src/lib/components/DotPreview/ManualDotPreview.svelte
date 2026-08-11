@@ -205,6 +205,8 @@
         } else if ($dotProperties.path.type === "lissajous") {
             return calculateNextPointLissajous(new_angle);
         }
+
+        return calculateNextPointCircle(new_angle);
     }
 
     function calculateNextPointCircle(new_angle: number): DotPosition {
