@@ -493,8 +493,8 @@
                     <div class="flex flex-col my-2">
                         <label for="trackerAlgorithm">Tracking Algorithm:</label>
                         <select id="trackerAlgorithm" class="select" bind:value={trackerAlgorithm}>
-                            <option value="will">Fast</option>
-                            <option value="pauline">Slow</option>
+                            <option value="will">Basic</option>
+                            <option value="pauline">Enhanced</option>
                         </select>
                     </div>
 

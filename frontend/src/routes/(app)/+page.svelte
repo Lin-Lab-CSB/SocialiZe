@@ -679,8 +679,8 @@
                                 <label class="flex flex-col text-sm">
                                     Tracking algorithm
                                     <select class="select select-sm" bind:value={trackerAlgorithm}>
-                                        <option value="will">Fast</option>
-                                        <option value="pauline">Slow</option>
+                                        <option value="will">Basic</option>
+                                        <option value="pauline">Enhanced</option>
                                     </select>
                                 </label>
 

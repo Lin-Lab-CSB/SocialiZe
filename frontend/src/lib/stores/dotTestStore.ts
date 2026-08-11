@@ -1,5 +1,7 @@
 import { writable } from 'svelte/store';
 
+const DEFAULT_RECORDING_FPS = 25;
+
 export const dotProperties = writable(
     {
         colour: "#000000",
@@ -20,7 +22,7 @@ export const dotProperties = writable(
             xFrequency: 3,      // Lissajous x frequency
             yFrequency: 2,      // Lissajous y frequency
             speed: 35.63,       // px per s
-            jumpFactor: 0.67,   // s
+            jumpFactor: 1 / DEFAULT_RECORDING_FPS,   // s
             angle: 1000,        // angle between jumps
             direction: "clockwise",
         },
