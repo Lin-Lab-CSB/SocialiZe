@@ -15,7 +15,7 @@ from routers import ws
 
 import matplotlib.pyplot as plt
 from fastapi import APIRouter, File, UploadFile, HTTPException
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from camera_config import get_default_camera_source, get_cv_cam_sources, create_camera_source
 import cv2
@@ -212,17 +212,25 @@ async def set_camera(source: CamSource):
             }
         }
     # camera_source = get_default_camera_source()
-    print("creating camera source")
-    # this part takes a long time
-    src = create_camera_source(**cam_args)
-    ws.set_camera_source_info({
-        "selected_device": source.device,
-        "camera_args": cam_args,
-        "configured_at": datetime.now().isoformat(),
-    })
-    print("setting camera source")
-    # Safely set the camera source using the async swap function
-    await ws.async_set_camera_source(src)
+    try:
+        print("creating camera source")
+        # this part takes a long time
+        src = create_camera_source(**cam_args)
+        ws.set_camera_source_info({
+            "selected_device": source.device,
+            "camera_args": cam_args,
+            "configured_at": datetime.now().isoformat(),
+        })
+        print("setting camera source")
+        # Safely set the camera source using the async swap function
+        await ws.async_set_camera_source(src)
+    except Exception as e:
+        print(f"Error setting camera source: {e}")
+        if device == 0 and isinstance(e, KeyError):
+            msg = "Could not start PySpin camera: no PySpin camera found at index 0"
+        else:
+            msg = f"Could not start camera source: {e}"
+        return JSONResponse(status_code=400, content={"message": msg})
     return {"message": "Camera Source set"}
 
 
