@@ -242,6 +242,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     tracking_algorithm_used: Optional[str] = None
     tracking_parameter_set_used: Optional[str] = None
     tracking_params_used: Dict[str, Any] = {}
+    tracking_dot_size_percent_for_run: float = 80.0
     camera_info_at_start: Dict[str, Any] = {}
     tracking_session: Optional[TrackingSession] = None
     tracking_csv_stem: str = ""
@@ -253,6 +254,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     async def send_camera_feed():
         nonlocal frame_count, sender_task, receiver_task, tracking_session
         nonlocal is_recording, video_writer, start_time, duration, video_save_path
+        nonlocal tracking_dot_size_percent_for_run
         # frame_count is tracked per-connection and reset on each start
 
         try:
@@ -275,16 +277,20 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                 frame_to_write = high_res_frame.copy()
                 
                 if tracking_result is not None and np.isfinite(tracking_result.x) and np.isfinite(tracking_result.y):
+                    size_scale = max(0.25, float(tracking_dot_size_percent_for_run) / 80.0)
+                    hires_radius = max(3, int(round(15 * size_scale)))
+                    preview_radius = max(2, int(round(8 * size_scale)))
+
                     # Draw on high-res frame (for video)
                     x_hires, y_hires = int(tracking_result.x), int(tracking_result.y)
-                    cv2.circle(frame_to_write, (x_hires, y_hires), radius=15, color=(0, 0, 255), thickness=2)
+                    cv2.circle(frame_to_write, (x_hires, y_hires), radius=hires_radius, color=(0, 0, 255), thickness=2)
                     
                     # Draw on resized frame (for preview) - scale coordinates
                     scale_x = resized_frame.shape[1] / high_res_frame.shape[1]
                     scale_y = resized_frame.shape[0] / high_res_frame.shape[0]
                     x_preview = int(tracking_result.x * scale_x)
                     y_preview = int(tracking_result.y * scale_y)
-                    cv2.circle(frame_to_display, (x_preview, y_preview), radius=8, color=(0, 0, 255), thickness=2)
+                    cv2.circle(frame_to_display, (x_preview, y_preview), radius=preview_radius, color=(0, 0, 255), thickness=2)
 
                 if is_recording:
                     print(f"frame rate: {recording_fps},  duration: {duration},  frame count: {frame_count}")
@@ -380,7 +386,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
         nonlocal recording_fps
         nonlocal recording_filename, recording_full_path, recording_started_at
         nonlocal stop_reason, tracking_enabled_for_run, tracking_algorithm_used
-        nonlocal tracking_parameter_set_used, tracking_params_used, camera_info_at_start
+        nonlocal tracking_parameter_set_used, tracking_params_used, tracking_dot_size_percent_for_run, camera_info_at_start
         try:
             while True:
                 message = await websocket.receive_json()
@@ -390,6 +396,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                     duration = int(message.get("duration", 0))
                     requested_fps = float(message.get("recording_fps", DEFAULT_RECORDING_FPS))
                     recording_fps = max(1.0, requested_fps)
+                    requested_tracking_dot_size = float(message.get("tracking_dot_size_percent", 80.0))
+                    tracking_dot_size_percent_for_run = max(20.0, min(100.0, requested_tracking_dot_size))
                     start_time = datetime.now()
                     recording_started_at = start_time
                     stop_reason = "in_progress"
@@ -576,6 +584,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                         "algorithm": get_tracker_algorithm_label(tracking_algorithm_used) if tracking_algorithm_used else None,
                         "algorithm_key": tracking_algorithm_used,
                         "parameter_set": tracking_parameter_set_used,
+                        "dot_size_percent": tracking_dot_size_percent_for_run,
                         "params": tracking_params_used,
                         "tracked_rows": tracked_rows,
                     },
@@ -597,6 +606,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
             tracking_algorithm_used = None
             tracking_parameter_set_used = None
             tracking_params_used = {}
+            tracking_dot_size_percent_for_run = 80.0
             camera_info_at_start = {}
 
     # Start receiver first so it exists before sender begins sending

@@ -10,7 +10,11 @@
     import Icon from "@iconify/svelte";
     import { onMount } from "svelte";
     import { Accordion, AccordionItem } from "@skeletonlabs/skeleton";
-    import { recordingStatus, recordingCommand } from "$lib/stores/statusStore";
+    import {
+        recordingStatus,
+        recordingCommand,
+        trackingDotSizePercent,
+    } from "$lib/stores/statusStore";
     import { isPathReset } from "$lib/stores/dotState";
     import {
         buildTrackerParams,
@@ -505,6 +509,19 @@
                             <option value="set2_balanced">set2_balanced</option>
                             <option value="set3_strict">set3_strict</option>
                         </select>
+                    </div>
+
+                    <div class="flex flex-col my-2">
+                        <label for="trackingDotSize" class="mb-1">Tracking Dot Size: {Math.round($trackingDotSizePercent)}%</label>
+                        <input
+                            id="trackingDotSize"
+                            type="range"
+                            min="20"
+                            max="100"
+                            step="1"
+                            bind:value={$trackingDotSizePercent}
+                            class="py-2"
+                        />
                     </div>
 
                     {#if trackerAlgorithm === "will"}

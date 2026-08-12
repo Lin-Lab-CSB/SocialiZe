@@ -1,6 +1,9 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import { recordingStatus } from "$lib/stores/statusStore";
+    import {
+        recordingStatus,
+        trackingDotSizePercent,
+    } from "$lib/stores/statusStore";
     import { popoutWindow } from "$lib/stores/popoutStore";
     import { dotProperties } from "$lib/stores/dotTestStore";
     import {camChoice} from "$lib/stores/cameraStore";
@@ -13,6 +16,8 @@
     let trackingVisible = false;
     let frameWidth = 1920;
     let frameHeight = 1200;
+    const TRACKING_DOT_MAX_DIAMETER_PX = 25;
+    let trackingDotDiameterPx = 20;
     let cameraSwitchToken = 0;
     let cameraError = "";
     let pendingStart = false;
@@ -97,6 +102,11 @@
         $positionData = { x: 0, y: 0, angle: 0, timestamp: 0 };
     }
 
+    $: {
+        const safePercent = Math.max(20, Math.min(100, Number($trackingDotSizePercent) || 80));
+        trackingDotDiameterPx = (safePercent / 100) * TRACKING_DOT_MAX_DIAMETER_PX;
+    }
+
     /**
      * Sends a start message to the backend when recordingStatus is set to "recording".
      */
@@ -106,6 +116,7 @@
             let duration: number = $dotProperties.test.duration;
             let destination: string = $dotProperties.test.destination;
             let recordingFps: number = Number($dotProperties.test.recordingFps) || 25;
+            const trackingDotSize = Math.max(20, Math.min(100, Number($trackingDotSizePercent) || 80));
 
             ws.send(JSON.stringify({
                 command: "start",
@@ -113,6 +124,7 @@
                 duration: duration,
                 recording_directory: destination,
                 recording_fps: recordingFps,
+                tracking_dot_size_percent: trackingDotSize,
             }));
             pendingStart = false;
 
@@ -292,10 +304,10 @@
         {#if videoStreamUrl}
             <div class="relative w-full max-w-5xl">
                 <img src={videoStreamUrl} alt="Camera feed" class="block w-full h-auto" />
-                {#if trackingVisible}
+                {#if trackingVisible && $recordingStatus === "recording"}
                     <div
-                        class="pointer-events-none absolute z-10 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-red-500 shadow-lg"
-                        style={`left: ${(Math.max(0, Math.min(1, $positionData.x / frameWidth))) * 100}%; top: ${(Math.max(0, Math.min(1, $positionData.y / frameHeight))) * 100}%;`}
+                        class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-red-500 shadow-lg"
+                        style={`left: ${(Math.max(0, Math.min(1, $positionData.x / frameWidth))) * 100}%; top: ${(Math.max(0, Math.min(1, $positionData.y / frameHeight))) * 100}%; width: ${trackingDotDiameterPx}px; height: ${trackingDotDiameterPx}px;`}
                     />
                 {/if}
             </div>
