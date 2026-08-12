@@ -375,7 +375,7 @@
             </button>
         </div>
 
-        {#if trackingMode === "live"}
+        <div class:hidden={trackingMode !== "live"} class="contents">
         <div class="flex flex-row items-center w-full mb-2 px-4">
             <Icon icon="mdi:camera" class="w-6 h-6" />
             <h2 class="text-2xl font-semibold ml-2">Camera Source</h2>
@@ -411,7 +411,7 @@
             </RadioItem>
         </RadioGroup>
 
-        {#if stimulusType === "dot"}
+        <div class:hidden={stimulusType !== "dot"} class="contents">
             <!-- Configure Dot Stimulus -->
             <Accordion>
                 <AccordionItem>
@@ -437,7 +437,9 @@
                     </svelte:fragment>
                 </AccordionItem>
             </Accordion>
-        {:else if stimulusType === "video"}
+        </div>
+
+        <div class:hidden={stimulusType !== "video"} class="contents">
             <!-- Upload Video Stimulus -->
             <Accordion>
                 <AccordionItem>
@@ -489,8 +491,8 @@
                                         class="flex flex-col items-center justify-center space-y-2"
                                     >
                                         <p class="text-gray-400">
-                                            <!-- Display the filename -->
-                                            {$videoUpload[2].split("/").pop()}
+                                            <!-- Prefer original uploaded filename so extension is accurate (e.g. .avi). -->
+                                            {$videoUpload[4] || $videoUpload[2]?.split("/").pop()}
                                         </p>
                                         <p class="text-gray-400">
                                             {new Intl.NumberFormat("en-US", {
@@ -553,7 +555,7 @@
                     </svelte:fragment>
                 </AccordionItem>
             </Accordion>
-        {/if}
+        </div>
 
         <div class="flex flex-row items-center w-full mt-3 mb-2 px-4">
             <Icon icon="mdi:record-rec" class="w-6 h-6" />
@@ -569,7 +571,9 @@
                     : "/uploads/video.mp4"
             }
         />
-        {:else}
+        </div>
+
+        <div class:hidden={trackingMode !== "offline"} class="contents">
             <div class="flex flex-row items-center w-full mb-2 px-4">
                 <Icon icon="mdi:chart-timeline-variant" class="w-6 h-6" />
                 <h2 class="text-2xl font-semibold ml-2">Offline Tracking</h2>
@@ -621,7 +625,7 @@
                                                 class="flex flex-col items-center justify-center space-y-2"
                                             >
                                                 <p class="text-gray-400">
-                                                    {$offlineVideoUpload[2].split("/").pop()}
+                                                    {$offlineVideoUpload[4] || $offlineVideoUpload[2]?.split("/").pop()}
                                                 </p>
                                                 <p class="text-gray-400">
                                                     {new Intl.NumberFormat("en-US", {
@@ -721,57 +725,59 @@
                     </svelte:fragment>
                 </AccordionItem>
             </Accordion>
-        {/if}
+        </div>
     </div>
 
     <div class="flex flex-col col-span-2">
-        {#if trackingMode === "live"}
+        <div class:hidden={trackingMode !== "live"} class="contents">
             <div class="flex-1 grid grid-cols-2 col-span-2 gap-2 -mt-2">
                 <CameraView
                     class="my-2 border-2 rounded-xl w-full aspect-square col-start-1"
                 />
-                {#if stimulusType === "dot"}
-                    <div class="relative my-2 border-2 rounded-xl w-full aspect-square col-start-2">
-                        {#if $dotProperties.path.type === "user_defined"}
-                            <DotPreview />
-                        {:else}
-                            <ManualDotPreview class="w-full h-full rounded-xl" />
-                        {/if}
-                        <button
-                            type="button"
-                            class="absolute top-2 right-2 btn btn-sm variant-filled-surface z-10"
-                            title="Detach stimulus window"
-                            on:click={openDotPopout}
-                        >
-                            <Icon icon="mdi:open-in-new" class="w-4 h-4" />
-                        </button>
-                    </div>
-                {:else if stimulusType === "video"}
-                    <div
-                        class="relative my-2 border-2 rounded-xl w-full flex aspect-square col-start-2"
+                <div
+                    class:hidden={stimulusType !== "dot"}
+                    class="relative my-2 border-2 rounded-xl w-full aspect-square col-start-2"
+                >
+                    {#if $dotProperties.path.type === "user_defined"}
+                        <DotPreview />
+                    {:else}
+                        <ManualDotPreview class="w-full h-full rounded-xl" />
+                    {/if}
+                    <button
+                        type="button"
+                        class="absolute top-2 right-2 btn btn-sm variant-filled-surface z-10"
+                        title="Detach stimulus window"
+                        on:click={openDotPopout}
                     >
-                        <video
-                            controls
-                            width="100%"
-                            height="auto"
-                            class="rounded-xl mt-2"
-                            preload="metadata"
-                            src={stimulusVideoSrc}
-                            bind:this={videoPreview}
-                            on:error={handleStimulusVideoError}
-                        >
-                            <track kind="captions" />
-                        </video>
-                        <button
-                            type="button"
-                            class="absolute top-2 right-2 btn btn-sm variant-filled-surface z-10"
-                            title="Detach stimulus window"
-                            on:click={openVideoPopout}
-                        >
-                            <Icon icon="mdi:open-in-new" class="w-4 h-4" />
-                        </button>
-                    </div>
-                {/if}
+                        <Icon icon="mdi:open-in-new" class="w-4 h-4" />
+                    </button>
+                </div>
+
+                <div
+                    class:hidden={stimulusType !== "video"}
+                    class="relative my-2 border-2 rounded-xl w-full flex aspect-square col-start-2"
+                >
+                    <video
+                        controls
+                        width="100%"
+                        height="auto"
+                        class="rounded-xl mt-2"
+                        preload="metadata"
+                        src={stimulusVideoSrc}
+                        bind:this={videoPreview}
+                        on:error={handleStimulusVideoError}
+                    >
+                        <track kind="captions" />
+                    </video>
+                    <button
+                        type="button"
+                        class="absolute top-2 right-2 btn btn-sm variant-filled-surface z-10"
+                        title="Detach stimulus window"
+                        on:click={openVideoPopout}
+                    >
+                        <Icon icon="mdi:open-in-new" class="w-4 h-4" />
+                    </button>
+                </div>
             </div>
 
             <div class="w-full h-full col-span-2">
@@ -784,13 +790,15 @@
                 <!-- Buttons -->
                 <!-- <div class="border-2 rounded-xl w-1/2 ml-1"></div> -->
             </div>
-        {:else}
+        </div>
+
+        <div class:hidden={trackingMode !== "offline"} class="contents">
             <div class="my-2 border-2 rounded-xl w-full p-6">
                 <h3 class="text-xl font-semibold">Offline Tracking</h3>
                 <p class="text-gray-400 mt-2">
                     Upload a recorded video from the Offline Tracking tab on the left and run tracking.
                 </p>
             </div>
-        {/if}
+        </div>
     </div>
 </div>
