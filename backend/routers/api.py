@@ -219,8 +219,28 @@ async def set_camera(source: CamSource):
     # camera_source = get_default_camera_source()
     try:
         print("creating camera source")
-        # this part takes a long time
-        src = create_camera_source(**cam_args)
+        # Camera initialization can be slow/blocking (especially PySpin), so run it in a worker thread.
+        # PySpin enumeration can also be transient right after reconnect/release, so retry briefly.
+        if device == 0:
+            max_attempts = 3
+            last_error: Optional[Exception] = None
+            src = None
+
+            for attempt in range(1, max_attempts + 1):
+                try:
+                    src = await _run_blocking(create_camera_source, **cam_args)
+                    break
+                except Exception as attempt_error:
+                    last_error = attempt_error
+                    print(f"PySpin init attempt {attempt}/{max_attempts} failed: {attempt_error}")
+                    if attempt < max_attempts:
+                        await asyncio.sleep(0.35 * attempt)
+
+            if src is None:
+                raise last_error if last_error is not None else RuntimeError("Unknown PySpin initialization error")
+        else:
+            src = await _run_blocking(create_camera_source, **cam_args)
+
         ws.set_camera_source_info({
             "selected_device": source.device,
             "camera_args": cam_args,
