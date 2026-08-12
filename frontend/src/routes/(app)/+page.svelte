@@ -58,6 +58,8 @@
     let localVideoPreviewUrl: string = "";
     let useServerVideoSource: boolean = false;
     let stimulusVideoSrc: string = "";
+    let isStimulusVideoLoading: boolean = false;
+    let lastLoadedStimulusVideoSrc: string = "";
     let videoPreview: HTMLVideoElement;
     let videoFileInput: HTMLInputElement;
     let offlineVideoFileInput: HTMLInputElement;
@@ -142,8 +144,8 @@
             if (mode === "stimulus") {
                 // Set the video upload store.
                 $videoUpload = ["Video uploaded!", true, filepath, filesize, rawName];
-                // Prefer backend-served source by default for consistent browser playback.
-                useServerVideoSource = true;
+                // Keep local blob source for fastest preview; fallback to backend only on playback error.
+                useServerVideoSource = false;
             } else {
                 $offlineVideoUpload = ["Video uploaded!", true, filepath, filesize, rawName];
             }
@@ -196,10 +198,19 @@
     }
 
     function handleStimulusVideoError(): void {
+        isStimulusVideoLoading = false;
         // If local blob playback fails, fall back to the backend-served source.
         if (!useServerVideoSource && localVideoPreviewUrl && $videoUpload[2]) {
             useServerVideoSource = true;
         }
+    }
+
+    function handleStimulusVideoLoadStart(): void {
+        isStimulusVideoLoading = Boolean(stimulusVideoSrc);
+    }
+
+    function handleStimulusVideoLoaded(): void {
+        isStimulusVideoLoading = false;
     }
 
     async function runOfflineTracking(): Promise<void> {
@@ -269,8 +280,9 @@
 
     $: trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
     $: selectedTrackingFilename = $offlineVideoUpload[4];
-    $: if (videoPreview && (localVideoPreviewUrl || $videoUpload[2])) {
+    $: if (videoPreview && stimulusVideoSrc && stimulusVideoSrc !== lastLoadedStimulusVideoSrc) {
         videoPreview.load();
+        lastLoadedStimulusVideoSrc = stimulusVideoSrc;
     }
 
     /**
@@ -322,6 +334,11 @@
     $: stimulusVideoSrc = useServerVideoSource
         ? ($videoUpload[2] || "")
         : (localVideoPreviewUrl || $videoUpload[2] || "");
+
+    $: if (!stimulusVideoSrc) {
+        isStimulusVideoLoading = false;
+        lastLoadedStimulusVideoSrc = "";
+    }
 </script>
 
 <div class="grid grid-cols-3">
@@ -762,13 +779,21 @@
                         width="100%"
                         height="auto"
                         class="rounded-xl mt-2"
-                        preload="metadata"
+                        preload="auto"
                         src={stimulusVideoSrc}
                         bind:this={videoPreview}
+                        on:loadstart={handleStimulusVideoLoadStart}
+                        on:loadeddata={handleStimulusVideoLoaded}
+                        on:canplay={handleStimulusVideoLoaded}
                         on:error={handleStimulusVideoError}
                     >
                         <track kind="captions" />
                     </video>
+                    {#if isStimulusVideoLoading}
+                        <p class="absolute bottom-3 left-1/2 -translate-x-1/2 text-sm text-gray-400 bg-black/40 px-3 py-1 rounded">
+                            Loading uploaded video
+                        </p>
+                    {/if}
                     <button
                         type="button"
                         class="absolute top-2 right-2 btn btn-sm variant-filled-surface z-10"
