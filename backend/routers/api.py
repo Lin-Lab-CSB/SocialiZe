@@ -502,7 +502,7 @@ async def upload_file(file: UploadFile = File(...)):
             shutil.copyfileobj(file.file, buffer)
         
         # Validate trajectory schema and count lines.
-        # Accepted headers include x/y and either frame or coords.
+        # Require x and y columns, and at least one additional third column with any name.
         num_lines = 0
         with open(trajectory_path, 'r', encoding='utf-8', errors='ignore', newline='') as buffer:
             reader = csv.reader(buffer)
@@ -512,11 +512,12 @@ async def upload_file(file: UploadFile = File(...)):
 
             normalized_header = {str(name or "").strip().lower() for name in header}
             has_xy = "x" in normalized_header and "y" in normalized_header
-            has_frame_like = "frame" in normalized_header or "coords" in normalized_header
-            if not has_xy or not has_frame_like:
+            non_empty_header_count = sum(1 for name in header if str(name or "").strip())
+            has_third_column = non_empty_header_count >= 3
+            if not has_xy or not has_third_column:
                 raise HTTPException(
                     status_code=400,
-                    detail="Invalid trajectory CSV format. Expected headers with x, y, and frame or coords.",
+                    detail="Invalid trajectory CSV format. Expected headers with x, y, and at least one additional column.",
                 )
 
             # Include header line in the count
