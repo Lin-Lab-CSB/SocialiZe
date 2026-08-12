@@ -49,6 +49,8 @@
 
     let divWidth: number = 400;
     let pathData: string = "";
+    let lastTrajectoryFilename: string = "";
+    let lastAnimationIntervalMs: number = 0;
 
     let trajectoryFps: number = Number($dotProperties.test.recordingFps) || 25;
     let frameskip: number = Math.max(1, Math.round($dotProperties.path.jumpFactor * trajectoryFps));
@@ -56,6 +58,13 @@
     $: {
         trajectoryFps = Number($dotProperties.test.recordingFps) || 25;
         frameskip = Math.max(1, Math.round($dotProperties.path.jumpFactor * trajectoryFps));
+    }
+
+    $: {
+        const nextIntervalMs = Math.max(1, Math.round(1000 * Math.max(0.01, Number($dotProperties.path.jumpFactor) || 0.01)));
+        if (data.length > 0 && nextIntervalMs !== lastAnimationIntervalMs) {
+            restartAnimationTimer(nextIntervalMs);
+        }
     }
 
     /**
@@ -141,8 +150,11 @@
      * @throws {Error} If there is an error loading or parsing the CSV file.
      * @returns void
      */
-    async function loadFile(): Promise<void> {
+    async function loadFile(forceReloadText = false): Promise<void> {
         try {
+            if (forceReloadText) {
+                $text = "";
+            }
             if ($text === "") {
                 const response = await fetch(
                     `http://localhost:8000/trajectories/${$dotProperties.trajectory_filename}`,
@@ -178,7 +190,7 @@
                     if (data.length > 0) {
                         currentPosition = { x: data[0].x, y: data[0].y };
                         previousPosition = { x: data[0].x, y: data[0].y };
-                        animationInterval = setInterval(animateDot, 1000*$dotProperties.path.jumpFactor); // Start animation
+                        restartAnimationTimer();
                     }
                 },
             });
@@ -193,7 +205,7 @@
      * @returns void
      */
      function reloadFile(): void {
-        clearInterval(animationInterval); // Clear the animation interval
+          clearInterval(animationInterval); // Clear the animation interval
         currentIndex = 0; // Reset the current index
         trail = []; // Reset the trail
         pathData = ""; // Reset the path data
@@ -205,8 +217,15 @@
             currentPosition = { x: data[0].x, y: data[0].y };
             previousPosition = { x: data[0].x, y: data[0].y };
             rotation = 0;
-            animationInterval = setInterval(animateDot, 1000*$dotProperties.path.jumpFactor); // Start animation
+            restartAnimationTimer();
         }
+    }
+
+    function restartAnimationTimer(intervalMs?: number): void {
+        clearInterval(animationInterval);
+        const resolvedIntervalMs = intervalMs ?? Math.max(1, Math.round(1000 * Math.max(0.01, Number($dotProperties.path.jumpFactor) || 0.01)));
+        lastAnimationIntervalMs = resolvedIntervalMs;
+        animationInterval = setInterval(animateDot, resolvedIntervalMs);
     }
 
 
@@ -309,11 +328,20 @@
         $dotProperties.trajectory_filename = "";
         // Wait for filename to be set. Once it is, load the file using loadFile().
         subscriber = dotProperties.subscribe((dp) => {
-            if (dp.trajectory_filename !== "") {
+            const nextFilename = (dp.trajectory_filename || "").trim();
+
+            if (nextFilename !== "") {
+                if (nextFilename === lastTrajectoryFilename) {
+                    return;
+                }
+
+                lastTrajectoryFilename = nextFilename;
                 // Reset the animation
                 clearInterval(animationInterval);
-                loadFile();
+                loadFile(true);
             } else {
+                lastTrajectoryFilename = "";
+                lastAnimationIntervalMs = 0;
                 // Reset the animation
                 clearInterval(animationInterval);
                 // Reset the data
