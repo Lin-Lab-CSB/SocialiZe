@@ -1,6 +1,6 @@
 name: socialize
 dependencies:
-  - python=3.8
+  - python=3.10
   - pip
   - pip:
     # Regular pip packages
@@ -13,4 +13,4 @@ dependencies:
     - uvicorn
     - websockets
     # Wheels
-    - ./backend/wheels/spinnaker_python-4.3.0.190-cp38-cp38-win_amd64.whl
+    - ./backend/wheels/spinnaker_python-4.3.0.190-cp310-cp310-win_amd64.whl

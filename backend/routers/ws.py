@@ -1,4 +1,5 @@
 import asyncio
+import csv
 import json
 import os
 from datetime import datetime
@@ -220,6 +221,26 @@ def get_default_recording_destination() -> str:
     """Return the default recording path relative to the user's Documents folder."""
     return os.path.join("socialiZe", "recordings")
 
+
+def _write_stimulus_tracking_csv(csv_path: str, rows: list[Dict[str, Any]]) -> None:
+    fieldnames = [
+        "frame",
+        "time_s",
+        "stimulus_x",
+        "stimulus_y",
+        "fish_x",
+        "fish_y",
+        "fish_area",
+        "fish_raw_x",
+        "fish_raw_y",
+    ]
+
+    with open(csv_path, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({key: row.get(key, "") for key in fieldnames})
+
 # NOTE: if camera runs below the configured recording fps, output timing will drift.
 @router.websocket("/camera-feed")
 async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = Depends(get_logger)):
@@ -246,6 +267,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     camera_info_at_start: Dict[str, Any] = {}
     tracking_session: Optional[TrackingSession] = None
     tracking_csv_stem: str = ""
+    stimulus_position: Optional[Dict[str, float]] = None
+    stimulus_tracking_rows: list[Dict[str, Any]] = []
 
     # Tasks will be assigned below; declare here so inner functions can reference them
     sender_task = None
@@ -254,7 +277,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     async def send_camera_feed():
         nonlocal frame_count, sender_task, receiver_task, tracking_session
         nonlocal is_recording, video_writer, start_time, duration, video_save_path
-        nonlocal tracking_dot_size_percent_for_run
+        nonlocal tracking_dot_size_percent_for_run, stimulus_tracking_rows
         # frame_count is tracked per-connection and reset on each start
 
         try:
@@ -307,6 +330,25 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                                 await _run_blocking(video_writer.write, frame_to_write)
                             except Exception as e:
                                 print(f"Error writing video frame: {e}")
+
+                        stimulus_row: Dict[str, Any] = {
+                            "frame": frame_count,
+                            "time_s": frame_count / recording_fps,
+                            "stimulus_x": "",
+                            "stimulus_y": "",
+                        }
+                        if stimulus_position is not None:
+                            stimulus_row["stimulus_x"] = stimulus_position["x"] * high_res_frame.shape[1]
+                            stimulus_row["stimulus_y"] = stimulus_position["y"] * high_res_frame.shape[0]
+                        if tracking_result is not None:
+                            stimulus_row.update({
+                                "fish_x": tracking_result.x,
+                                "fish_y": tracking_result.y,
+                                "fish_area": tracking_result.area,
+                                "fish_raw_x": tracking_result.raw_x if tracking_result.raw_x is not None else "",
+                                "fish_raw_y": tracking_result.raw_y if tracking_result.raw_y is not None else "",
+                            })
+                        stimulus_tracking_rows.append(stimulus_row)
 
                         # Send tracking data to websocket
                         if tracking_result is not None and np.isfinite(tracking_result.x) and np.isfinite(tracking_result.y):
@@ -382,6 +424,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
 
     async def receive_messages():
         nonlocal frame_count, sender_task, receiver_task, tracking_session, tracking_csv_stem
+        nonlocal stimulus_position, stimulus_tracking_rows
         nonlocal is_recording, video_writer, start_time, duration, video_save_path
         nonlocal recording_fps
         nonlocal recording_filename, recording_full_path, recording_started_at
@@ -422,6 +465,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                     use_tracking = bool(message.get("tracking_enabled", tracking_config["enabled"]))
                     tracking_enabled_for_run = use_tracking
                     tracking_session = None
+                    stimulus_position = None
+                    stimulus_tracking_rows = []
                     tracking_algorithm_used = None
                     tracking_parameter_set_used = None
                     tracking_params_used = {}
@@ -465,6 +510,14 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                 elif command == "stop" and is_recording:
                     print("Stop command received")
                     await stop_recording_and_export(reason="manual_stop")
+                elif command == "stimulus_position" and is_recording:
+                    x = float(message.get("x", "nan"))
+                    y = float(message.get("y", "nan"))
+                    if np.isfinite(x) and np.isfinite(y):
+                        stimulus_position = {
+                            "x": max(0.0, min(1.0, x)),
+                            "y": max(0.0, min(1.0, y)),
+                        }
                 else:
                     print("Skipping command. Invalid.")
         except asyncio.CancelledError:
@@ -496,7 +549,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     async def stop_recording_and_export(reason: str = "unknown"):
         """Safely stop recording and export video-adjacent artifacts, including metadata."""
         nonlocal is_recording, video_writer, video_save_path, start_time
-        nonlocal tracking_session, tracking_csv_stem
+        nonlocal tracking_session, tracking_csv_stem, stimulus_position, stimulus_tracking_rows
         nonlocal recording_filename, recording_full_path, recording_started_at
         nonlocal stop_reason, tracking_enabled_for_run, tracking_algorithm_used
         nonlocal tracking_parameter_set_used, tracking_params_used, camera_info_at_start
@@ -514,6 +567,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
             "video": recording_filename or None,
             "frame_log_csv": None,
             "tracking_csv": None,
+            "stimulus_tracking_csv": None,
             "summary_json": None,
         }
 
@@ -558,6 +612,19 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                     output_files["tracking_csv"] = os.path.basename(tracking_csv)
                     print(f"Exported tracking to {tracking_csv}")
 
+                if stimulus_tracking_rows:
+                    stimulus_tracking_csv = os.path.join(
+                        video_save_path,
+                        f"{tracking_csv_stem}_stimulus_tracking.csv",
+                    )
+                    await _run_blocking(
+                        _write_stimulus_tracking_csv,
+                        stimulus_tracking_csv,
+                        stimulus_tracking_rows,
+                    )
+                    output_files["stimulus_tracking_csv"] = os.path.basename(stimulus_tracking_csv)
+                    print(f"Exported stimulus and tracking coordinates to {stimulus_tracking_csv}")
+
                 summary_filename = f"{tracking_csv_stem}_summary.json" if tracking_csv_stem else "recording_summary.json"
                 summary_path = os.path.join(video_save_path, summary_filename)
                 output_files["summary_json"] = summary_filename
@@ -587,6 +654,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                         "dot_size_percent": tracking_dot_size_percent_for_run,
                         "params": tracking_params_used,
                         "tracked_rows": tracked_rows,
+                        "stimulus_tracking_rows": len(stimulus_tracking_rows),
                     },
                     "camera": camera_info_at_start,
                     "artifacts": output_files,
@@ -599,6 +667,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
         finally:
             tracking_session = None
             tracking_csv_stem = ""
+            stimulus_position = None
+            stimulus_tracking_rows = []
             recording_filename = ""
             recording_full_path = ""
             recording_started_at = None

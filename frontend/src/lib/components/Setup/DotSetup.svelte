@@ -34,14 +34,6 @@
         $dotProperties.height = heightPx;
     }
 
-    function updateDotOnPxhange() {
-        radiusMm = pxToMm(radiusPx, $unitProperties.mmPerPx);
-        widthMm = pxToMm(widthPx, $unitProperties.mmPerPx);
-        heightMm = pxToMm(heightPx, $unitProperties.mmPerPx);
-        $dotProperties.radius = radiusPx;
-        $dotProperties.width = widthPx;
-        $dotProperties.height = heightPx;
-    }
 </script>
 
 <div class="border-2 flex w-full p-2 rounded-xl items-center {$$props.class}">
@@ -67,11 +59,11 @@
                             type="number"
                             min="0"
                             max="100"
-                            on:change={updateDotOnPxhange}
-                            bind:value={radiusPx}
+                            on:change={updateDotOnMmChange}
+                            bind:value={radiusMm}
                             class="input pr-10 w-full"  
                         />
-                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> px</span>
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
                     </div>            
                 </div>
             </div>
@@ -85,11 +77,11 @@
                             type="number"
                             min="0"
                             max="100"
-                            on:change={updateDotOnPxhange}
-                            bind:value={widthPx}
+                            on:change={updateDotOnMmChange}
+                            bind:value={widthMm}
                             class="input pr-10 w-full"  
                         />
-                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> px</span>
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
                     </div>            
                 </div>
 
@@ -101,11 +93,11 @@
                             type="number"
                             min="0"
                             max="100"
-                            on:change={updateDotOnPxhange}
-                            bind:value={heightPx}
+                            on:change={updateDotOnMmChange}
+                            bind:value={heightMm}
                             class="input pr-10 w-full"  
                         />
-                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> px</span>
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm</span>
                     </div>            
                 </div>
 
@@ -114,8 +106,11 @@
 
 
         <div>
-            <label for="opacity" class="font-semibold">Opacity:</label>
-            <input id="opacity" type="range" min="0" max="1" step="0.01" bind:value={$dotProperties.opacity} class="py-2" />
+            <div class="flex items-center justify-between">
+                <label for="opacity" class="font-semibold">Opacity:</label>
+                <output for="opacity" class="font-semibold">{Math.round($dotProperties.opacity * 100)}%</output>
+            </div>
+            <input id="opacity" type="range" min="0" max="1" step="0.01" bind:value={$dotProperties.opacity} class="py-2 w-full" />
         </div>
 
         <div>

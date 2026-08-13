@@ -30,15 +30,15 @@ You can download it from [here](https://git-scm.com/downloads).
 
 4. Spinnaker SDK
 
-Since the current implementation of socialiZe uses a FLIR camera, it needs the Spinnaker SDK for the rest of the application to interact with it. The SDK is not available through standard means (i.e., how Python packages are usually available through `pip`), and it must be downloaded directly from [FLIR](https://www.teledynevisionsolutions.com/products/spinnaker-sdk/) which requires an account (free to create).
+Since the current implementation of socialiZe uses a FLIR camera, it needs the Spinnaker SDK for the rest of the application to interact with it. The SDK is not available through standard means (i.e., how Python packages are usually available through `pip`), and it must be downloaded from the [Teledyne Vision Solutions support downloads page](https://www.teledynevisionsolutions.com/support/downloads/). The download requires a free account and sign-in.
 
-Once the SDK is downloaded, extract the `.whl` file from the archive and save it to your Downloads directory. This will allow the Conda setup to recognize the SDK and install it as a part of the environment. For development, the SDK for Python 3.8 is being used, and it should be named with a similar convention to the following:
+Download the Spinnaker SDK release for Windows, extract the Python `.whl` file from the archive, and place it in the repository's `backend/wheels/` directory. The wheel must match the Python version and architecture of the Conda environment. This repository currently uses Python 3.10 and includes the following wheel:
 
 ```
-spinnaker_python-3.0.0.118-cp38-cp38-win_amd64.whl
+spinnaker_python-4.3.0.190-cp310-cp310-win_amd64.whl
 ```
 
-Where `cp38` means Python 3.8, and `win_amd64` denotes the platform (in this case, Windows). If you have errors setting up the Conda environment, modify Line 13 of `environment.yml` to have the correct name of your downloaded Wheel file.
+Here, `cp310` means CPython 3.10, and `win_amd64` denotes 64-bit Windows. If the current download page provides a newer compatible release, replace the wheel in `backend/wheels/` and update the wheel path in `environment.yml` to match its exact filename. Do not use a `cp38` wheel with this environment. If the wheel is for another Python version, update both the `python` dependency and the wheel filename together, provided that all other project dependencies support that Python version.
 
 ## Setup
 

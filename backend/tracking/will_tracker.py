@@ -52,6 +52,18 @@ class WillTracker(TrackerBase):
         self._bg_frames.clear()
         return True
 
+    def initialize_background(self, frames: List[np.ndarray]) -> None:
+        """Initialize the median background before an offline tracking pass."""
+        if not frames:
+            return
+
+        grayscale_frames = [
+            cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if len(frame.shape) == 3 else frame.astype(np.uint8)
+            for frame in frames
+        ]
+        self._background = np.median(np.stack(grayscale_frames), axis=0).astype(np.uint8)
+        self._bg_frames.clear()
+
     def process_frame(self, frame: np.ndarray, frame_idx: int, time_s: float) -> Optional[TrackingResult]:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if len(frame.shape) == 3 else frame.astype(np.uint8)
 
@@ -75,16 +87,21 @@ class WillTracker(TrackerBase):
                     candidates.append((m["m10"] / m["m00"], m["m01"] / m["m00"], area))
 
         cx, cy, final_area = np.nan, np.nan, np.nan
+        raw_x, raw_y = np.nan, np.nan
 
         if candidates:
             best_candidate: Optional[Tuple[float, float, float]] = None
             if self._prev_x is None or self._prev_y is None:
-                best_candidate = max(candidates, key=lambda c: c[2])
+                raw_candidate = max(candidates, key=lambda c: c[2])
+                raw_x, raw_y = raw_candidate[0], raw_candidate[1]
+                best_candidate = raw_candidate
             else:
                 dists = [np.hypot(c[0] - self._prev_x, c[1] - self._prev_y) for c in candidates]
                 closest_idx = int(np.argmin(dists))
+                raw_candidate = candidates[closest_idx]
+                raw_x, raw_y = raw_candidate[0], raw_candidate[1]
                 if dists[closest_idx] < float(self.params["MAX_JUMP"]):
-                    best_candidate = candidates[closest_idx]
+                    best_candidate = raw_candidate
 
             if best_candidate is not None:
                 cx, cy, final_area = best_candidate
@@ -104,4 +121,6 @@ class WillTracker(TrackerBase):
             x=float(cx),
             y=float(cy),
             area=float(final_area),
+            raw_x=float(raw_x),
+            raw_y=float(raw_y),
         )

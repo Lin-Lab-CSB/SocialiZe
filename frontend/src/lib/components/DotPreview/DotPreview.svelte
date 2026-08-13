@@ -52,13 +52,9 @@
     let lastTrajectoryFilename: string = "";
     let lastAnimationIntervalMs: number = 0;
 
-    let trajectoryFps: number = Number($dotProperties.test.recordingFps) || 25;
-    let frameskip: number = Math.max(1, Math.round($dotProperties.path.jumpFactor * trajectoryFps));
-
-    $: {
-        trajectoryFps = Number($dotProperties.test.recordingFps) || 25;
-        frameskip = Math.max(1, Math.round($dotProperties.path.jumpFactor * trajectoryFps));
-    }
+    let trajectoryCursor = 0;
+    let trajectoryDistances: number[] = [];
+    let trajectoryLength = 0;
 
     $: {
         const nextIntervalMs = Math.max(1, Math.round(1000 * Math.max(0.01, Number($dotProperties.path.jumpFactor) || 0.01)));
@@ -117,6 +113,51 @@
 
         // Store the original scaled data
         originalData = data;
+        buildTrajectoryDistances();
+    }
+
+    function buildTrajectoryDistances(): void {
+        trajectoryDistances = [];
+        trajectoryLength = 0;
+
+        data.forEach((point, index) => {
+            if (index > 0) {
+                const previous = data[index - 1];
+                trajectoryLength += Math.hypot(point.x - previous.x, point.y - previous.y);
+            }
+            trajectoryDistances.push(trajectoryLength);
+        });
+    }
+
+    function pointAtDistance(distance: number): { point: DataPoint; index: number } {
+        if (data.length === 0) {
+            return { point: { x: 0, y: 0, frame: 0 }, index: 0 };
+        }
+
+        const targetDistance = Math.min(Math.max(0, distance), trajectoryLength);
+        let high = trajectoryDistances.findIndex((value) => value >= targetDistance);
+        if (high < 0) {
+            high = data.length - 1;
+        }
+
+        if (high === 0 || trajectoryDistances[high] === targetDistance) {
+            return { point: data[high], index: high };
+        }
+
+        const low = high - 1;
+        const segmentLength = trajectoryDistances[high] - trajectoryDistances[low];
+        const interpolation = segmentLength > 0
+            ? (targetDistance - trajectoryDistances[low]) / segmentLength
+            : 0;
+
+        return {
+            point: {
+                x: data[low].x + (data[high].x - data[low].x) * interpolation,
+                y: data[low].y + (data[high].y - data[low].y) * interpolation,
+                frame: data[low].frame + (data[high].frame - data[low].frame) * interpolation,
+            },
+            index: high,
+        };
     }
 
 
@@ -186,8 +227,11 @@
 
                     // Remove any data points with missing/0 x or y values
                     data = data.filter((d) => d.x !== 0 && d.y !== 0);
+                    flipData();
+                    buildTrajectoryDistances();
 
                     if (data.length > 0) {
+                        trajectoryCursor = 0;
                         currentPosition = { x: data[0].x, y: data[0].y };
                         previousPosition = { x: data[0].x, y: data[0].y };
                         restartAnimationTimer();
@@ -207,11 +251,14 @@
      function reloadFile(): void {
           clearInterval(animationInterval); // Clear the animation interval
         currentIndex = 0; // Reset the current index
+        trajectoryCursor = 0;
         trail = []; // Reset the trail
         pathData = ""; // Reset the path data
 
         // Set data to the original scaled data
         data = originalData;
+        flipData();
+        buildTrajectoryDistances();
 
         if (data.length > 0) {
             currentPosition = { x: data[0].x, y: data[0].y };
@@ -292,20 +339,17 @@
 
     /**
      * Animates the dot based on the current index and data.
-    * One full pass through the data takes data.length / frameskip * jumpFactor ~= data.length / trajectoryFps seconds.
+    * The selected speed determines how far along the uploaded path to move per tick.
      * 
      * @returns void
      */
     function animateDot(): void {
-        if (currentIndex >= data.length) {
-            // clearInterval(animationInterval);
-            console.log("Looping animation");
-            currentIndex = 0; // Loop back to start of data (without resetting log)
-        }
-
-        
-        let currentData = data[currentIndex];
-        let currentFlippedData = flippedData[currentIndex];
+        const selectedSpeed = Math.max(0, Number($dotProperties.path.speed) || 0);
+        const jumpFactor = Math.max(0, Number($dotProperties.path.jumpFactor) || 0);
+        const previewScale = svgSize / videoResolution.width;
+        const currentPoint = pointAtDistance(trajectoryCursor);
+        const currentData = currentPoint.point;
+        const currentFlippedData = flippedData[currentPoint.index];
 
         if (previousPosition && $dotProperties.shape === "stick") {
             const dx = currentData.x - previousPosition.x;
@@ -319,8 +363,10 @@
         currentPosition = { x: currentData.x, y: currentData.y };
         updateTrail(currentFlippedData, dotElementFlipped, false);
         updateTrail(currentData, dotElement, true);
-        currentIndex += frameskip;
-        console.log("Current index: ", currentIndex);
+        if (trajectoryLength > 0) {
+            trajectoryCursor = (trajectoryCursor + selectedSpeed * previewScale * jumpFactor) % trajectoryLength;
+        }
+        currentIndex = currentPoint.index;
     }
 
 

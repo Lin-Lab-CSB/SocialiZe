@@ -21,6 +21,7 @@
     let cameraSwitchToken = 0;
     let cameraError = "";
     let pendingStart = false;
+    let stimulusSyncTimer: ReturnType<typeof setInterval> | undefined;
 
     /**
      * Establishes a WebSocket connection and sets up event listeners.
@@ -92,6 +93,7 @@
      * Closes the WebSocket connection and cleans up resources.
      */
     function cleanupWebSocket() {
+        stopStimulusSync();
         if (!ws){ return };
         ws.close();
         if (videoStreamUrl) {
@@ -100,6 +102,45 @@
         }
         trackingVisible = false;
         $positionData = { x: 0, y: 0, angle: 0, timestamp: 0 };
+    }
+
+    function sendStimulusPosition(): void {
+        if (!ws || ws.readyState !== WebSocket.OPEN || $recordingStatus !== "recording") {
+            return;
+        }
+
+        const storageKey = $dotProperties.trajectory_filename
+            ? "fileDotSyncData"
+            : "manualDotSyncData";
+        const storedData = localStorage.getItem(storageKey);
+        if (!storedData) {
+            return;
+        }
+
+        try {
+            const stimulus = JSON.parse(storedData);
+            const x = Number(stimulus.x);
+            const y = Number(stimulus.y);
+            if (Number.isFinite(x) && Number.isFinite(y)) {
+                ws.send(JSON.stringify({ command: "stimulus_position", x, y }));
+            }
+        } catch {
+            // Ignore incomplete localStorage updates while the stimulus starts.
+        }
+    }
+
+    function startStimulusSync(): void {
+        stopStimulusSync();
+        sendStimulusPosition();
+        const recordingFps = Math.max(1, Number($dotProperties.test.recordingFps) || 25);
+        stimulusSyncTimer = setInterval(sendStimulusPosition, 1000 / recordingFps);
+    }
+
+    function stopStimulusSync(): void {
+        if (stimulusSyncTimer) {
+            clearInterval(stimulusSyncTimer);
+            stimulusSyncTimer = undefined;
+        }
     }
 
     $: {
@@ -126,6 +167,7 @@
                 recording_fps: recordingFps,
                 tracking_dot_size_percent: trackingDotSize,
             }));
+            startStimulusSync();
             pendingStart = false;
 
             // Post a message to the popout window of the filename and duration
@@ -148,6 +190,7 @@
      */
     function sendStopMessage() {
         pendingStart = false;
+        stopStimulusSync();
         if (ws && ws.readyState === WebSocket.OPEN) {
             console.log("Sending 'stop' message");
             ws.send(JSON.stringify({ command: "stop" }));

@@ -51,7 +51,7 @@
         <!-- Settings -->
         <div class="flex flex-col justify-center w-full pr-2">
             <div>
-                <label for="mm" class="font-semibold">Millimetres:</label>
+                <label for="mm" class="font-semibold">Milimeters:</label>
                 <input id="mm" type="number" min="0.01" max="100" bind:value={$unitProperties.mm} class="input" />
             </div>
         </div>

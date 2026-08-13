@@ -45,11 +45,6 @@
 
     }
 
-    function updateSpeedOnPxChange() {
-        speedMm = pxToMm(speedPx, $unitProperties.mmPerPx)
-        $dotProperties.path.speed = speedPx;
-    }
-
     $: effectivePathRadiusMin = computeEffectivePathRadiusMin(
         Number($dotProperties.path.speed) || 0,
         Number($dotProperties.path.jumpFactor) || 0,
@@ -169,13 +164,13 @@
                             id="movementSpeed"
                             type="number"
                             min="0"
-                            max="250"
-                            step="1"
-                            on:change={updateSpeedOnPxChange}
-                            bind:value={speedPx}
+                            max={$unitProperties.mmPerPx * 250}
+                            step="0.01"
+                            on:change={updateSpeedOnMmChange}
+                            bind:value={speedMm}
                             class="input pr-10 w-full"  
                         />
-                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> px/s</span>
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"> mm/s</span>
                     </div>
                 </div>                            
             </div>

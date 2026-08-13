@@ -357,6 +357,24 @@ def _run_offline_tracking(request: OfflineTrackingRequest) -> Dict[str, Any]:
         session = TrackingSession(tracker=tracker, algorithm=algorithm, parameter_set=parameter_set)
         frame_idx = 0
 
+        initialize_background = getattr(tracker, "initialize_background", None)
+        if callable(initialize_background):
+            background_frame_count = max(1, int(tracker.params.get("NUM_BG_FRAMES", 1)))
+            background_frames = []
+            for _ in range(background_frame_count):
+                ret, frame = capture.read()
+                if not ret:
+                    break
+                background_frames.append(frame)
+
+            initialize_background(background_frames)
+            rewound = capture.set(cv2.CAP_PROP_POS_FRAMES, 0)
+            if not rewound:
+                for frame in background_frames:
+                    session.process(frame=frame, frame_idx=frame_idx, time_s=frame_idx / fps)
+                    frame_idx += 1
+            background_frames.clear()
+
         while True:
             ret, frame = capture.read()
             if not ret:
