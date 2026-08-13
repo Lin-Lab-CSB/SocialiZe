@@ -6,7 +6,7 @@ dependencies:
     # Regular pip packages
     - fastapi
     - matplotlib
-    - numpy
+    - numpy==1.26.4
     - pandas
     - python-multipart
     - opencv-python
