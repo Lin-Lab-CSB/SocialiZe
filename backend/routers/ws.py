@@ -19,10 +19,6 @@ from tracking import (
     get_tracker_algorithm_slug,
 )
 
-# Import for backward compatibility; typically you'd initialize from config or endpoint parameter
-# from PySpinCameraSource import PySpinCameraSource
-# from PySpinManager import PySpinManager
-
 router = APIRouter()
 
 DEFAULT_RECORDING_FPS = 25  # Frame rate used for recording and tracking timestamps

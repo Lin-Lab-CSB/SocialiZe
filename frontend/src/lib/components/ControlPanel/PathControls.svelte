@@ -1,5 +1,4 @@
 <script lang="ts">
-    // import { pathChoice, circularRadius, circularSpeed, circularDirection } from "$lib/stores/circularPathStore";
     import { dotProperties } from "$lib/stores/dotTestStore";
 </script>
 

@@ -293,11 +293,8 @@
                 bind:positionData={positionData}
                 key="fileDotSyncData"
                 visible={$isStimulusVisible}
-                showTrail={$isTrailVisible}
                 percentage={percentage}
                 logPositionData={logPositionData}
-                remainingTime={$remainingTime}
-                totalTime={$duration}
             />
             <!-- <DotPreview /> -->
         {:else if $previewType === "dot"}
@@ -307,8 +304,6 @@
                 visible={$isStimulusVisible}
                 percentage={percentage}
                 logPositionData={logPositionData}
-                remainingTime={$remainingTime}
-                totalTime={$duration}
             />
         {:else if $previewType === "none"}
             <div class="w-full h-full bg-gray-900"></div>

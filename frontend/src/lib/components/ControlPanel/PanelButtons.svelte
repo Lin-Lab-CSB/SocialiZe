@@ -1,7 +1,5 @@
 <script lang="ts">
     import { arenaWidth, arenaHeight, arenaColour } from "$lib/stores/arenaStore";
-    // import { dotColour, dotRadius, dotPosition, dotAngle } from "$lib/stores/dotStore";
-    // import { circularRadius, circularSpeed, circularDirection } from "$lib/stores/circularPathStore";
     import { activeViews } from "$lib/stores/statusStore";
     import { positionData } from "$lib/stores/loggingStore";
     import { dotProperties } from "$lib/stores/dotTestStore";
