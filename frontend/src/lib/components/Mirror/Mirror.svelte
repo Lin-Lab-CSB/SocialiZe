@@ -41,6 +41,7 @@
 
     let lastUpdateTime = Date.now();
     let lastData: any = {};
+    let lastSyncData = "";
 
     // NEW *****
     const dotX: Writable<number> = writable(0);
@@ -89,8 +90,6 @@
             return;
         }
 
-        let rect = dotElement.getBoundingClientRect();
-
         // If the timer hasn't started yet, start it now
         if (startTime === null) {
             startTime = performance.now();
@@ -111,8 +110,8 @@
                 positionData = [
                     ...positionData,
                     {
-                        x: rect.left / divWidth,
-                        y: rect.top / divWidth,
+                        x: $dotX,
+                        y: $dotY,
                         angle: 0,
                         timestamp: frameNumber,
                     },
@@ -151,6 +150,12 @@
             return;
         }
 
+        if (stimulusSyncData === lastSyncData) {
+            return;
+        }
+
+        lastSyncData = stimulusSyncData;
+
         // Calculate the percent size of the dot
         calculatePercentage();
 
@@ -167,6 +172,19 @@
             $colour = data.colour;
             $shape = data.shape;
             $rotation = data.rotation;
+
+            if (logPositionData) {
+                positionData = [
+                    ...positionData,
+                    {
+                        x: $dotX,
+                        y: $dotY,
+                        angle: 0,
+                        timestamp: frameNumber,
+                    },
+                ];
+                frameNumber++;
+            }
 
             console.log(data);
         } else if (key === "fileDotSyncData") {
@@ -191,9 +209,6 @@
                 $dotX2 = divWidth - $dotX;
                 $dotY2 = divWidth - $dotY;
 
-                // Set the second dot's position
-                dotElement2.setAttribute("cx", $dotX2.toString());
-                dotElement2.setAttribute("cy", $dotY2.toString());
             }
 
 
@@ -223,41 +238,6 @@
     }
 
     onMount(() => {
-        // Try to get the dot element
-        const checkDotInterval = setInterval(() => {
-            if (dotElement) {
-                console.log("Dot element exists");
-
-
-                if (key === "manualDotSyncData") {
-                    dotElement.addEventListener("transitionstart", () => {
-                        transitionStarted = true;
-                        logPosition();
-                    });
-
-                    dotElement.addEventListener("transitionend", () => {
-                        transitionStarted = false;
-                    });
-                } else if (key === "fileDotSyncData") {
-                    // ***
-                    dotElement.addEventListener("transitionstart", () => {
-                        transitionStarted = true;
-                        logPosition();
-                    });
-
-                    dotElement.addEventListener("transitionend", () => {
-                        transitionStarted = false;
-                    });
-                }
-
-                clearInterval(checkDotInterval);
-            }
-
-            if (dotElement2) {
-                console.log("Second dot element exists");
-            }
-        }, 1000);
-
         window.addEventListener("storage", handleLocalStorageChange);
 
         // Poll localStorage every frame so the popout mirrors the main window in real-time.
@@ -294,6 +274,8 @@
                     <!-- Dot One -->
                     <circle
                         bind:this={dotElement}
+                        cx={$dotX}
+                        cy={$dotY}
                         r={$radius}
                         fill={$colour}
                         style={"opacity: " + $opacity}
@@ -304,6 +286,8 @@
                     <!-- Dot Two -->
                     <circle
                         bind:this={dotElement2}
+                        cx={$dotX2}
+                        cy={$dotY2}
                         r={$radius}
                         fill={$colour}
                         style={"opacity: " + $opacity}
