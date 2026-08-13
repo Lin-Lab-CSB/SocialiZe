@@ -735,7 +735,9 @@
                                 {/if}
 
                                 {#if trackingStatus}
-                                    <p class="text-sm text-gray-400">{trackingStatus}</p>
+                                    <p class="w-full min-w-0 break-words text-center text-sm text-gray-400">
+                                        {trackingStatus}
+                                    </p>
                                 {/if}
                             </div>
                         </div>

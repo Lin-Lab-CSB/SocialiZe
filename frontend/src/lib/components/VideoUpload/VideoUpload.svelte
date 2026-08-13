@@ -266,7 +266,9 @@
                 {$trackingRunning ? "Tracking..." : "Run Offline Tracking"}
             </button>
             {#if $trackingStatus}
-                <p class="text-gray-400 text-center text-sm">{$trackingStatus}</p>
+                <p class="w-full min-w-0 break-words text-gray-400 text-center text-sm">
+                    {$trackingStatus}
+                </p>
             {/if}
         </div>
     {:else}

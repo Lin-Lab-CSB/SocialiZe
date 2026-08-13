@@ -15,6 +15,8 @@ DEFAULT_WILL_PARAMS: Dict[str, Any] = {
     "MAX_AREA": 10000,
     "MAX_JUMP": 500,
     "HOLD_FRAMES": 20,
+    "MIN_AREA_RATIO": 0.35,
+    "MAX_AREA_RATIO": 2.5,
     "NUM_BG_FRAMES": 300,
     "KERNEL_SIZE": 3,
 }
@@ -35,6 +37,7 @@ class WillTracker(TrackerBase):
         self._bg_frames: List[np.ndarray] = []
         self._prev_x: Optional[float] = None
         self._prev_y: Optional[float] = None
+        self._prev_area: Optional[float] = None
         self._missing_count = 0
         kernel_size = max(1, int(self.params["KERNEL_SIZE"]))
         self._kernel = np.ones((kernel_size, kernel_size), np.uint8)
@@ -97,15 +100,29 @@ class WillTracker(TrackerBase):
                 best_candidate = raw_candidate
             else:
                 dists = [np.hypot(c[0] - self._prev_x, c[1] - self._prev_y) for c in candidates]
-                closest_idx = int(np.argmin(dists))
-                raw_candidate = candidates[closest_idx]
+                nearest_idx = int(np.argmin(dists))
+                raw_candidate = candidates[nearest_idx]
                 raw_x, raw_y = raw_candidate[0], raw_candidate[1]
-                if dists[closest_idx] < float(self.params["MAX_JUMP"]):
-                    best_candidate = raw_candidate
+                if self._prev_area is not None:
+                    min_ratio = float(self.params["MIN_AREA_RATIO"])
+                    max_ratio = float(self.params["MAX_AREA_RATIO"])
+                    consistent = [
+                        (distance, candidate)
+                        for distance, candidate in zip(dists, candidates)
+                        if min_ratio <= candidate[2] / self._prev_area <= max_ratio
+                    ]
+                else:
+                    consistent = list(zip(dists, candidates))
+
+                if consistent:
+                    distance, candidate = min(consistent, key=lambda item: item[0])
+                    if distance < float(self.params["MAX_JUMP"]):
+                        best_candidate = candidate
 
             if best_candidate is not None:
                 cx, cy, final_area = best_candidate
                 self._prev_x, self._prev_y = cx, cy
+                self._prev_area = final_area
                 self._missing_count = 0
             else:
                 self._missing_count += 1
@@ -113,7 +130,7 @@ class WillTracker(TrackerBase):
             self._missing_count += 1
 
         if self._missing_count > int(self.params["HOLD_FRAMES"]):
-            self._prev_x, self._prev_y = None, None
+            self._prev_x, self._prev_y, self._prev_area = None, None, None
 
         return TrackingResult(
             frame=frame_idx,
