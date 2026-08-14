@@ -255,7 +255,12 @@
 
     async function runOfflineTracking(): Promise<void> {
         const videoFilename = $offlineVideoUpload[4];
-        if (!videoFilename || trackingRunning) {
+        if (trackingRunning) {
+            fetch(`${API_BASE_URL}/api/tracking/offline/cancel`, { method: "POST" });
+            trackingStatus = "Canceling offline tracking...";
+            return;
+        }
+        if (!videoFilename) {
             return;
         }
 
@@ -278,6 +283,11 @@
             });
 
             const result = await response.json();
+            if (result.error === "Offline tracking canceled") {
+                trackingStatus = "";
+                lastTrackingOutputFilename = "";
+                return;
+            }
             if (!response.ok || !result.success) {
                 throw new Error(result.error || `HTTP error ${response.status}`);
             }
@@ -352,6 +362,11 @@
 
     const resetOfflineUpload = (event: { preventDefault: () => void; }): void => {
         event.preventDefault();
+        offlineVideoUploadController?.abort();
+        offlineVideoUploadRunning = false;
+        if (trackingRunning) {
+            fetch(`${API_BASE_URL}/api/tracking/offline/cancel`, { method: "POST" });
+        }
         if (offlineVideoPreviewUrl) {
             URL.revokeObjectURL(offlineVideoPreviewUrl);
             offlineVideoPreviewUrl = "";
@@ -765,9 +780,9 @@
                                 <button
                                     class="bg-primary-500 hover:bg-primary-700 text-white font-bold py-2 px-4 rounded w-full mt-2 disabled:opacity-60"
                                     on:click|preventDefault={runOfflineTracking}
-                                    disabled={trackingRunning || !selectedTrackingFilename}
+                                    disabled={!selectedTrackingFilename}
                                 >
-                                    {trackingRunning ? "Tracking..." : "Run Offline Tracking"}
+                                    {trackingRunning ? "Cancel Tracking" : "Run Offline Tracking"}
                                 </button>
 
                                 <button
