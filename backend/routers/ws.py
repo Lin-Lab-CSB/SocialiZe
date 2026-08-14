@@ -548,7 +548,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
         nonlocal tracking_session, tracking_csv_stem, stimulus_position, stimulus_tracking_rows
         nonlocal recording_filename, recording_full_path, recording_started_at
         nonlocal stop_reason, tracking_enabled_for_run, tracking_algorithm_used
-        nonlocal tracking_parameter_set_used, tracking_params_used, camera_info_at_start
+        nonlocal tracking_parameter_set_used, tracking_params_used, tracking_dot_size_percent_for_run, camera_info_at_start
 
         # If nothing to do, return
         if not is_recording and (video_writer is None):
