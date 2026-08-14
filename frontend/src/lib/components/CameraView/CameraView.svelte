@@ -8,8 +8,7 @@
     import { dotProperties } from "$lib/stores/dotTestStore";
     import {camChoice} from "$lib/stores/cameraStore";
     import { positionData } from "$lib/stores/loggingStore";
-
-    const API_BASE_URL = "http://127.0.0.1:8000";
+    import { API_BASE_URL, WS_BASE_URL } from "$lib/utils/api";
 
     let videoStreamUrl: string = "";
     let ws: WebSocket;
@@ -27,7 +26,7 @@
      * Establishes a WebSocket connection and sets up event listeners.
      */
     async function setupWebSocket() {
-        ws = new WebSocket("ws://localhost:8000/ws/camera-feed");
+        ws = new WebSocket(`${WS_BASE_URL}/ws/camera-feed`);
 
         ws.onopen = () => {
             console.log("WebSocket connection established");

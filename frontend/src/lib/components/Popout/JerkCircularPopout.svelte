@@ -5,6 +5,7 @@
     import { recordingStatus } from "$lib/stores/statusStore";
     import { type Writable, writable } from "svelte/store";
     import { dotProperties } from "$lib/stores/dotTestStore";
+    import { API_BASE_URL } from "$lib/utils/api";
 
     export let arenaWidth = 100;
     export let arenaHeight = 100;
@@ -54,7 +55,7 @@
      * @returns {void}
      */
     function savePlot(): void {
-        fetch("http://localhost:8000/api/plot", {
+        fetch(`${API_BASE_URL}/api/plot`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",

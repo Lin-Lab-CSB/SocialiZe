@@ -9,6 +9,7 @@
     import { dotProperties } from "$lib/stores/dotTestStore";
     import { popoutWindow } from "$lib/stores/popoutStore";
     import { writable, type Writable } from "svelte/store";
+    import { API_BASE_URL } from "$lib/utils/api";
 
     // Arena
     $: $arenaWidth = $arenaWidth;
@@ -134,7 +135,7 @@
             });
 
             const response = await fetch(
-                "http://localhost:8000/api/fetch_lines",
+                `${API_BASE_URL}/api/fetch_lines`,
                 {
                     method: "POST",
                     headers: {
