@@ -19,7 +19,7 @@
 			<svelte:fragment slot="trail">
 				<a
 					class="btn btn-sm variant-ghost-surface"
-					href="https://github.com/skeletonlabs/skeleton"
+					href="https://github.com/Lin-Lab-CSB/juvenile_fish_socialize"
 					target="_blank"
 					rel="noreferrer"
 				>

@@ -60,6 +60,11 @@
     let stimulusVideoSrc: string = "";
     let isStimulusVideoLoading: boolean = false;
     let lastLoadedStimulusVideoSrc: string = "";
+    let offlineVideoPreviewUrl: string = "";
+    let videoUploadRunning: boolean = false;
+    let offlineVideoUploadRunning: boolean = false;
+    let videoUploadController: AbortController | null = null;
+    let offlineVideoUploadController: AbortController | null = null;
     let videoPreview: HTMLVideoElement;
     let videoFileInput: HTMLInputElement;
     let offlineVideoFileInput: HTMLInputElement;
@@ -97,6 +102,19 @@
         file: string | Blob,
         mode: "stimulus" | "offline" = "stimulus",
     ): Promise<void> => {
+        const controller = new AbortController();
+        if (mode === "stimulus") {
+            videoUploadController?.abort();
+            videoUploadController = controller;
+            videoUploadRunning = true;
+            $videoUpload = ["Uploading video...", true, undefined, undefined, undefined];
+        } else {
+            offlineVideoUploadController?.abort();
+            offlineVideoUploadController = controller;
+            offlineVideoUploadRunning = true;
+            $offlineVideoUpload = ["Uploading video...", true, undefined, undefined, undefined];
+        }
+
         try {
             if (mode === "stimulus" && file instanceof File) {
                 if (localVideoPreviewUrl) {
@@ -104,6 +122,11 @@
                 }
                 localVideoPreviewUrl = URL.createObjectURL(file);
                 useServerVideoSource = false;
+            } else if (mode === "offline" && file instanceof File) {
+                if (offlineVideoPreviewUrl) {
+                    URL.revokeObjectURL(offlineVideoPreviewUrl);
+                }
+                offlineVideoPreviewUrl = URL.createObjectURL(file);
             }
 
             const formData = new FormData();
@@ -112,6 +135,7 @@
             const response = await fetch(`${API_BASE_URL}/api/upload`, {
                 method: "POST",
                 body: formData,
+                signal: controller.signal,
             });
 
             if (!response.ok) {
@@ -153,11 +177,27 @@
         } catch (error) {
             console.error("File upload failed", error);
             if (mode === "stimulus") {
-                $videoUpload[0] = "Upload failed. Check backend is running and try again.";
+                $videoUpload[0] = controller.signal.aborted ? "Drag and drop a video here or click to upload." : "Upload failed. Check backend is running and try again.";
                 $videoUpload[1] = false;
+                if (controller.signal.aborted && localVideoPreviewUrl) {
+                    URL.revokeObjectURL(localVideoPreviewUrl);
+                    localVideoPreviewUrl = "";
+                }
             } else {
-                $offlineVideoUpload[0] = "Upload failed. Check backend is running and try again.";
+                $offlineVideoUpload[0] = controller.signal.aborted ? "Drag and drop a video here or click to upload." : "Upload failed. Check backend is running and try again.";
                 $offlineVideoUpload[1] = false;
+                if (controller.signal.aborted && offlineVideoPreviewUrl) {
+                    URL.revokeObjectURL(offlineVideoPreviewUrl);
+                    offlineVideoPreviewUrl = "";
+                }
+            }
+        } finally {
+            if (mode === "stimulus" && videoUploadController === controller) {
+                videoUploadRunning = false;
+                videoUploadController = null;
+            } else if (mode === "offline" && offlineVideoUploadController === controller) {
+                offlineVideoUploadRunning = false;
+                offlineVideoUploadController = null;
             }
         }
     };
@@ -312,6 +352,10 @@
 
     const resetOfflineUpload = (event: { preventDefault: () => void; }): void => {
         event.preventDefault();
+        if (offlineVideoPreviewUrl) {
+            URL.revokeObjectURL(offlineVideoPreviewUrl);
+            offlineVideoPreviewUrl = "";
+        }
         $offlineVideoUpload = [
             "Drag and drop a video here or click to upload.",
             false,
@@ -328,6 +372,10 @@
         if (localVideoPreviewUrl) {
             URL.revokeObjectURL(localVideoPreviewUrl);
             localVideoPreviewUrl = "";
+        }
+        if (offlineVideoPreviewUrl) {
+            URL.revokeObjectURL(offlineVideoPreviewUrl);
+            offlineVideoPreviewUrl = "";
         }
     });
 
@@ -547,10 +595,10 @@
                                         type="button"
                                         class="btn variant-filled-secondary"
                                         on:click|preventDefault|stopPropagation={() => {
-                                            videoFileInput?.click();
+                                            videoUploadRunning ? videoUploadController?.abort() : videoFileInput?.click();
                                         }}
                                     >
-                                        Choose Video
+                                        {videoUploadRunning ? "Cancel Upload" : "Choose Video"}
                                     </button>
                                     <input
                                         type="file"
@@ -674,10 +722,10 @@
                                                 type="button"
                                                 class="btn variant-filled-secondary"
                                                 on:click|preventDefault|stopPropagation={() => {
-                                                    offlineVideoFileInput?.click();
+                                                    offlineVideoUploadRunning ? offlineVideoUploadController?.abort() : offlineVideoFileInput?.click();
                                                 }}
                                             >
-                                                Choose Video
+                                                {offlineVideoUploadRunning ? "Cancel Upload" : "Choose Video"}
                                             </button>
                                             <input
                                                 type="file"
@@ -825,6 +873,16 @@
                 <p class="text-gray-400 mt-2">
                     Upload a recorded video from the Offline Tracking tab on the left and run tracking.
                 </p>
+                {#if offlineVideoPreviewUrl}
+                    <video
+                        controls
+                        preload="auto"
+                        class="mt-4 w-full rounded-lg border border-base-300"
+                        src={offlineVideoPreviewUrl}
+                    >
+                        <track kind="captions" />
+                    </video>
+                {/if}
             </div>
         </div>
     </div>
