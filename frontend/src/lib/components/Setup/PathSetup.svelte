@@ -4,12 +4,14 @@
     import { dotProperties } from "$lib/stores/dotTestStore";
     import { mmToPx, pxToMm } from "$lib/helpers/convertUnits";
     import { unitProperties } from "$lib/stores/unitStore";
+    import { isCircularStepValid } from "$lib/helpers/stimulusMotion";
 
     const PATH_RADIUS_MIN = 0.01;
     const PATH_RADIUS_MAX = 1;
     const PREVIEW_WIDTH_PX = 400;
 
     let effectivePathRadiusMin = PATH_RADIUS_MIN;
+    let isCircularConfigurationValid = true;
 
     function roundUpToStep(value: number, step: number): number {
         return Math.ceil(value / step) * step;
@@ -48,6 +50,12 @@
     $: effectivePathRadiusMin = computeEffectivePathRadiusMin(
         Number($dotProperties.path.speed) || 0,
         Number($dotProperties.path.jumpFactor) || 0,
+    );
+
+    $: isCircularConfigurationValid = $dotProperties.path.type !== "circular" || isCircularStepValid(
+        Number($dotProperties.path.speed) || 0,
+        Number($dotProperties.path.jumpFactor) || 0,
+        (Number($dotProperties.path.radius) || 0) * PREVIEW_WIDTH_PX / 2,
     );
 
     $: {
@@ -185,6 +193,11 @@
             >
                 Use 1/FPS ({(1 / Math.max(1, Number($dotProperties.test.recordingFps) || 25)).toFixed(4)} s)
             </button>
+            {#if !isCircularConfigurationValid}
+                <p class="mt-2 text-sm text-error" role="alert">
+                    The requested circular displacement exceeds the path diameter. Reduce speed or jump factor, or increase path radius.
+                </p>
+            {/if}
         </div>
     </div>
 </div>

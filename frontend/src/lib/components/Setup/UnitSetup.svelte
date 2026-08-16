@@ -17,6 +17,20 @@
         unitProperties.update((u) => ({ ...u, mmPerPx }));
     }
 
+    function markCalibrationVerified(): void {
+        const calibrationId = typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `cal-${Date.now()}`;
+        unitProperties.update((properties) => ({
+            ...properties,
+            calibrationId,
+            calibratedAt: new Date().toISOString(),
+            devicePixelRatio: window.devicePixelRatio || 1,
+            viewportCssWidth: window.innerWidth,
+            viewportCssHeight: window.innerHeight,
+        }));
+    }
+
     // Keep conversion in sync as inputs change.
     $: applyConversionFactor();
 
@@ -71,6 +85,17 @@
             </div>
         </div>                
     </div>
+
+    <div class="flex flex-col justify-center w-full pr-2">
+        <label for="displayDescription" class="font-semibold">Display / calibration reference:</label>
+        <input
+            id="displayDescription"
+            type="text"
+            class="input"
+            placeholder="Monitor model, output, or calibration target"
+            bind:value={$unitProperties.displayDescription}
+        />
+    </div>
 </div>
 
 <!-- Buttons -->
@@ -81,4 +106,14 @@
             on:click={() => {openConversionPopoutWindow()}}
             >Open 100px Ruler Popout</button
         >
+        <button
+            type="button"
+            class="btn variant-filled-primary w-full mt-2"
+            on:click={markCalibrationVerified}
+        >
+            Record Physical Calibration
+        </button>
+        {#if $unitProperties.calibratedAt}
+            <p class="mt-2 text-sm">Calibration {$unitProperties.calibrationId} recorded {$unitProperties.calibratedAt}.</p>
+        {/if}
     </div>

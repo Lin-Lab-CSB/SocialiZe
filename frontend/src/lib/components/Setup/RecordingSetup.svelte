@@ -1,5 +1,6 @@
 <script lang="ts">
     import { dotProperties } from "$lib/stores/dotTestStore";
+    import { unitProperties } from "$lib/stores/unitStore";
     import { popoutWindow } from "$lib/stores/popoutStore";
     import {
         arenaColour,
@@ -45,6 +46,7 @@
     let trackerParams = getTrackerPresetDefaults(trackerAlgorithm, trackerParameterSet);
 
     let isStartButtonDisabled = true;
+    let hasCurrentDisplayCalibration = false;
 
     // Window helper
     const popoutOpened: Writable<boolean> = writable(false);
@@ -61,6 +63,10 @@
 
     $: {
         isStartButtonDisabled = !recordingName && !recordingDuration && !stimulusDelay && !projectName && !$experimenterName;
+        hasCurrentDisplayCalibration = Boolean($unitProperties.calibrationId)
+            && $unitProperties.devicePixelRatio === (window.devicePixelRatio || 1)
+            && $unitProperties.viewportCssWidth === window.innerWidth
+            && $unitProperties.viewportCssHeight === window.innerHeight;
 
         // Update the filename to include the current date (YYYY-MM-DD)
         const date = new Date();
@@ -140,6 +146,11 @@
     }
 
     function startRecording(): void {
+        if (windowType === "dot" && !hasCurrentDisplayCalibration) {
+            console.warn("A current physical display calibration is required before recording a dot stimulus.");
+            return;
+        }
+
         syncTrackingConfig();
 
         const targetFilename = ($recordingName || "recording.mp4").trim();
@@ -255,6 +266,7 @@
                     pathXFrequency: $dotProperties.path.xFrequency,
                     pathYFrequency: $dotProperties.path.yFrequency,
                     pathSpeed: $dotProperties.path.speed,
+                    pathJumpFactor: $dotProperties.path.jumpFactor,
                     pathDirection: $dotProperties.path.direction,
                 });
                 break;

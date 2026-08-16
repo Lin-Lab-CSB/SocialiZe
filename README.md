@@ -9,3 +9,5 @@ socialiZe provides behavioural neuroscientists with a toolkit to analyze social 
 ## Installation and Usage
 
 See the [Installation Guide](documentation/Installation.md) for prerequisites, first-time installation, and the commands to run socialiZe subsequently.
+
+For the day-to-day experimental workflow, see the [User Manual](documentation/User_Manual.md).

@@ -224,6 +224,10 @@ def _write_stimulus_tracking_csv(csv_path: str, rows: list[Dict[str, Any]]) -> N
         "time_s",
         "stimulus_x",
         "stimulus_y",
+        "stimulus_timestamp_ms",
+        "stimulus_elapsed_s",
+        "requested_speed_px_s",
+        "requested_interval_s",
         "fish_x",
         "fish_y",
         "fish_area",
@@ -261,6 +265,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
     tracking_params_used: Dict[str, Any] = {}
     tracking_dot_size_percent_for_run: float = 80.0
     camera_info_at_start: Dict[str, Any] = {}
+    stimulus_config_for_run: Dict[str, Any] = {}
     tracking_session: Optional[TrackingSession] = None
     tracking_csv_stem: str = ""
     stimulus_position: Optional[Dict[str, float]] = None
@@ -336,6 +341,10 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                         if stimulus_position is not None:
                             stimulus_row["stimulus_x"] = stimulus_position["x"] * high_res_frame.shape[1]
                             stimulus_row["stimulus_y"] = stimulus_position["y"] * high_res_frame.shape[0]
+                            stimulus_row["stimulus_timestamp_ms"] = stimulus_position.get("timestamp_ms", "")
+                            stimulus_row["stimulus_elapsed_s"] = stimulus_position.get("elapsed_s", "")
+                            stimulus_row["requested_speed_px_s"] = stimulus_position.get("requested_speed_px_s", "")
+                            stimulus_row["requested_interval_s"] = stimulus_position.get("requested_interval_s", "")
                         if tracking_result is not None:
                             stimulus_row.update({
                                 "fish_x": tracking_result.x,
@@ -426,6 +435,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
         nonlocal recording_filename, recording_full_path, recording_started_at
         nonlocal stop_reason, tracking_enabled_for_run, tracking_algorithm_used
         nonlocal tracking_parameter_set_used, tracking_params_used, tracking_dot_size_percent_for_run, camera_info_at_start
+        nonlocal stimulus_config_for_run
         try:
             while True:
                 message = await websocket.receive_json()
@@ -437,6 +447,8 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                     recording_fps = max(1.0, requested_fps)
                     requested_tracking_dot_size = float(message.get("tracking_dot_size_percent", 80.0))
                     tracking_dot_size_percent_for_run = max(20.0, min(100.0, requested_tracking_dot_size))
+                    requested_stimulus_config = message.get("stimulus_config", {})
+                    stimulus_config_for_run = dict(requested_stimulus_config) if isinstance(requested_stimulus_config, dict) else {}
                     start_time = datetime.now()
                     recording_started_at = start_time
                     stop_reason = "in_progress"
@@ -514,6 +526,13 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                             "x": max(0.0, min(1.0, x)),
                             "y": max(0.0, min(1.0, y)),
                         }
+                        for key in ("timestamp_ms", "elapsed_s", "requested_speed_px_s", "requested_interval_s"):
+                            try:
+                                value = float(message.get(key, "nan"))
+                            except (TypeError, ValueError):
+                                continue
+                            if np.isfinite(value):
+                                stimulus_position[key] = value
                 else:
                     print("Skipping command. Invalid.")
         except asyncio.CancelledError:
@@ -549,6 +568,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
         nonlocal recording_filename, recording_full_path, recording_started_at
         nonlocal stop_reason, tracking_enabled_for_run, tracking_algorithm_used
         nonlocal tracking_parameter_set_used, tracking_params_used, tracking_dot_size_percent_for_run, camera_info_at_start
+        nonlocal stimulus_config_for_run
 
         # If nothing to do, return
         if not is_recording and (video_writer is None):
@@ -653,6 +673,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
                         "stimulus_tracking_rows": len(stimulus_tracking_rows),
                     },
                     "camera": camera_info_at_start,
+                    "stimulus": stimulus_config_for_run,
                     "artifacts": output_files,
                 }
 
@@ -674,6 +695,7 @@ async def websocket_endpoint(websocket: WebSocket, logger: AsyncFrameLogger = De
             tracking_params_used = {}
             tracking_dot_size_percent_for_run = 80.0
             camera_info_at_start = {}
+            stimulus_config_for_run = {}
 
     # Start receiver first so it exists before sender begins sending
     receiver_task = asyncio.create_task(receive_messages())

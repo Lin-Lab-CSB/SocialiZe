@@ -6,6 +6,7 @@
     } from "$lib/stores/statusStore";
     import { popoutWindow } from "$lib/stores/popoutStore";
     import { dotProperties } from "$lib/stores/dotTestStore";
+    import { unitProperties } from "$lib/stores/unitStore";
     import {camChoice} from "$lib/stores/cameraStore";
     import { positionData } from "$lib/stores/loggingStore";
 
@@ -22,6 +23,7 @@
     let cameraError = "";
     let pendingStart = false;
     let stimulusSyncTimer: ReturnType<typeof setInterval> | undefined;
+    let stimulusUpdateChannel: BroadcastChannel | undefined;
 
     /**
      * Establishes a WebSocket connection and sets up event listeners.
@@ -122,7 +124,15 @@
             const x = Number(stimulus.x);
             const y = Number(stimulus.y);
             if (Number.isFinite(x) && Number.isFinite(y)) {
-                ws.send(JSON.stringify({ command: "stimulus_position", x, y }));
+                ws.send(JSON.stringify({
+                    command: "stimulus_position",
+                    x,
+                    y,
+                    timestamp_ms: Number(stimulus.timestampMs),
+                    elapsed_s: Number(stimulus.elapsedSeconds),
+                    requested_speed_px_s: Number(stimulus.requestedSpeedPxPerSecond),
+                    requested_interval_s: Number(stimulus.requestedIntervalSeconds),
+                }));
             }
         } catch {
             // Ignore incomplete localStorage updates while the stimulus starts.
@@ -158,6 +168,16 @@
             let destination: string = $dotProperties.test.destination;
             let recordingFps: number = Number($dotProperties.test.recordingFps) || 25;
             const trackingDotSize = Math.max(20, Math.min(100, Number($trackingDotSizePercent) || 80));
+            const stimulusConfig = {
+                path: { ...$dotProperties.path },
+                shape: $dotProperties.shape,
+                colour: $dotProperties.colour,
+                opacity: $dotProperties.opacity,
+                widthPx: $dotProperties.width,
+                heightPx: $dotProperties.height,
+                radiusPx: $dotProperties.radius,
+                calibration: { ...$unitProperties },
+            };
 
             ws.send(JSON.stringify({
                 command: "start",
@@ -166,6 +186,7 @@
                 recording_directory: destination,
                 recording_fps: recordingFps,
                 tracking_dot_size_percent: trackingDotSize,
+                stimulus_config: stimulusConfig,
             }));
             startStimulusSync();
             pendingStart = false;
@@ -329,8 +350,19 @@
     }
 
     onMount(() => {
-        // Cleanup function when the component is unmounted
-        return cleanupWebSocket;
+        if (typeof BroadcastChannel !== "undefined") {
+            stimulusUpdateChannel = new BroadcastChannel("socialize-stimulus-presentation");
+            stimulusUpdateChannel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+                if (event.data.type === "stimulus-update") {
+                    sendStimulusPosition();
+                }
+            };
+        }
+
+        return () => {
+            stimulusUpdateChannel?.close();
+            cleanupWebSocket();
+        };
     });
 </script>
 

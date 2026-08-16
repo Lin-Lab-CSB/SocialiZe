@@ -216,6 +216,7 @@
                 const pathXFrequency: number = event.data.pathXFrequency;
                 const pathYFrequency: number = event.data.pathYFrequency;
                 const pathSpeed: number = event.data.pathSpeed;
+                const pathJumpFactor: number = event.data.pathJumpFactor;
                 const pathDirection: string = event.data.pathDirection;
 
                 // Update the path properties
@@ -227,6 +228,7 @@
                     dp.path.xFrequency = pathXFrequency;
                     dp.path.yFrequency = pathYFrequency;
                     dp.path.speed = pathSpeed;
+                    dp.path.jumpFactor = pathJumpFactor;
                     dp.path.direction = pathDirection;
                     return dp;
                 });
@@ -298,13 +300,16 @@
             />
             <!-- <DotPreview /> -->
         {:else if $previewType === "dot"}
-            <Mirror
-                bind:positionData={positionData}
-                key="manualDotSyncData"
-                visible={$isStimulusVisible}
-                percentage={percentage}
-                logPositionData={logPositionData}
-            />
+            <ManualDotPreview presentationOwner={true} class="w-full h-full" />
+            <div class="hidden">
+                <Mirror
+                    bind:positionData={positionData}
+                    key="manualDotSyncData"
+                    visible={$isStimulusVisible}
+                    percentage={percentage}
+                    logPositionData={logPositionData}
+                />
+            </div>
         {:else if $previewType === "none"}
             <div class="w-full h-full bg-gray-900"></div>
         {/if}
