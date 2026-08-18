@@ -4,19 +4,9 @@ import sqlite3
 import threading
 from datetime import datetime
 
-# ASHLEY NOTE: THERE IS AN ISSUE SOMEWHERE HERE I THINK!
+
 class ThreadSafeFrameLogger:
     def __init__(self, db_path='frame_log.db', batch_size=100):
-        """
-        Initializes the logger with a SQLite database, sets up the batch size
-        for logging, and prepares thread safety mechanisms.
-
-        Args:
-            db_path (str): The file path for the SQLite database.
-                           Defaults to 'frame_log.db'.
-            batch_size (int): The number of frame logs to accumulate before
-                              batch writing to the database. Defaults to 100.
-        """
         self.db_path = db_path
         self.batch_size = batch_size
         self.batch = []
@@ -24,9 +14,6 @@ class ThreadSafeFrameLogger:
         self._setup_db()
 
     def _setup_db(self):
-        """
-        Sets up the SQLite database table if it doesn't already exist.
-        """
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute('''
@@ -38,13 +25,6 @@ class ThreadSafeFrameLogger:
             conn.commit()
 
     def log_frame(self, frame_number):
-        """
-        Thread-safe logging of the frame number along with the absolute
-        timestamp, buffering until batch size is reached.
-
-        Args:
-            frame_number (int): The current frame number to log.
-        """
         timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')
         with self.lock:
             self.batch.append((frame_number, timestamp))
@@ -52,32 +32,19 @@ class ThreadSafeFrameLogger:
                 self._write_batch_to_db()
 
     def _write_batch_to_db(self):
-        """
-        Safely writes the buffered frame logs to the SQLite database.
-        """
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.executemany('INSERT INTO frame_log (frame_number, \
                                timestamp) VALUES (?, ?)', self.batch)
             conn.commit()
-        self.batch.clear()  # Clear the batch after writing
+        self.batch.clear()
 
     def flush(self):
-        """
-        Ensures any remaining logs in the batch are safely written to the
-        database.
-        """
         with self.lock:
             if self.batch:
                 self._write_batch_to_db()
 
     def export_to_csv(self, csv_path):
-        """
-        Exports the logged frame data from the database to a specified CSV file.
-
-        Args:
-            csv_path (str): The file path for the output CSV file.
-        """
         with self.lock, sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute('SELECT * FROM frame_log')
@@ -89,10 +56,6 @@ class ThreadSafeFrameLogger:
                 writer.writerows(frame_logs)
 
     def clear_database(self):
-        """
-        Clears the frame_log table in the database to be ready for subsequent
-        recordings.
-        """
         with self.lock, sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute('DELETE FROM frame_log')
@@ -104,7 +67,7 @@ class AsyncFrameLogger:
         self.db_path = db_path
         self.batch_size = batch_size
         self.batch = []
-        self.lock = asyncio.Lock()  # Use asyncio's Lock for async context
+        self.lock = asyncio.Lock()
         self.loop = asyncio.get_running_loop()
 
     async def _setup_db(self):
@@ -124,7 +87,7 @@ class AsyncFrameLogger:
 
     async def log_frame(self, frame_number, timestamp):
         async with self.lock:
-            self.batch.append((frame_number, 
+            self.batch.append((frame_number,
                                timestamp.strftime('%Y-%m-%d %H:%M:%S.%f')))
             if len(self.batch) >= self.batch_size:
                 await self._write_batch_to_db()
@@ -145,30 +108,23 @@ class AsyncFrameLogger:
         async with self.lock:
             if self.batch:
                 await self._write_batch_to_db()
-    
+
     async def clear_database(self):
-        # Use a lock for thread safety
         async with self.lock:
-            # Execute the blocking database operation in a background thread
             await self.loop.run_in_executor(None, self._sync_clear_database)
 
     def _sync_clear_database(self):
-        # This function performs the actual database clearing operation
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute('DELETE FROM frame_log')
             conn.commit()
 
     async def export_to_csv(self, csv_path):
-        # Ensure thread safety and asyncio compatibility
         async with self.lock:
-            # Use run_in_executor to run blocking I/O operations in a background
-            # thread
-            await self.loop.run_in_executor(None, 
+            await self.loop.run_in_executor(None,
                                             self._sync_export_to_csv, csv_path)
 
     def _sync_export_to_csv(self, csv_path):
-        # This is the synchronous part of exporting to CSV
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute('SELECT * FROM frame_log')

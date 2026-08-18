@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 
 
-# Single camera class
+                     
 class PySpinCam(object):
     def __init__(self, cam, manager, idx):
         if cam is None:
@@ -14,25 +14,25 @@ class PySpinCam(object):
 
         self.cam.Init()
         self.cam.TLStream.StreamBufferHandlingMode.SetValue(PySpin.StreamBufferHandlingMode_NewestOnly)
-        # self.cam.PixelFormat.SetValue(PySpin.PixelFormat_BayerGB8)
+                                                                    
         print('Pixel format:', self.cam.PixelFormat.GetCurrentEntry().GetSymbolic())
         device_model = self.cam.DeviceModelName.ToString()
         print('Device model:', device_model)
-        # Get serial number
+                           
         print('Serial number:', self.cam.DeviceSerialNumber.ToString())
         if device_model == "Grasshopper3 GS3-U3-41C6C":
             print("Set ROI since Model is ", device_model)
             self.set_roi(224, 224, 1600, 1600)
-            # self.set_roi(0, 0, 2048, 2048)
+                                            
 
-        # image acquisition
+                           
         self.cam.AcquisitionMode.SetValue(PySpin.AcquisitionMode_Continuous)
 
-        # white balance setting
-        # self.set_white_balance_ratio(1.18, select='Red')
-        # self.set_white_balance_ratio(1.46, select='Blue')
+                               
+                                                          
+                                                           
 
-        #  start capturing
+                          
         self.cam.BeginAcquisition()
         self.isGrab = False
         self.isSoftwareTrigger = False
@@ -61,25 +61,25 @@ class PySpinCam(object):
         if image_result.IsIncomplete():
             return False, np.array([])
 
-        # Bayer to color
+                        
         img = image_result.GetNDArray()
-        #     image_converted = image_result.Convert(PySpin.PixelFormat_BGR8, PySpin.HQ_LINEAR) # slow
-        #     img = image_converted.GetNDArray()
-        img = cv2.cvtColor(img, cv2.COLOR_BAYER_GR2BGR)  # bayer pattern is correct?
+                                                                                                      
+                                                
+        img = cv2.cvtColor(img, cv2.COLOR_BAYER_GR2BGR)                             
         image_result.Release()
         self.isGrab = False
         return True, img
 
-    # def release(self):
-    #     if self.cam is None:
-    #         return
+                        
+                              
+                    
 
-    #     # Stop acquisition only if the camera is currently acquiring images
-    #     if self.cam.IsStreaming():
-    #         self.cam.EndAcquisition()
+                                                                             
+                                    
+                                       
 
-    #     self.cam.DeInit()
-    #     self.cam = None
+                           
+                         
 
     def release(self):
         if self.cam is None:
@@ -91,11 +91,11 @@ class PySpinCam(object):
         self.manager.release_camera(self.idx)
 
 
-    # def __del__(self):
-    #     self.release()
+                        
+                        
 
-    ##########################
-    ## setting
+                              
+              
     def set_software_trigger(self):
         print('Set software trigger')
         self.cam.TriggerMode.SetValue(PySpin.TriggerMode_Off)
@@ -103,7 +103,7 @@ class PySpinCam(object):
         self.cam.TriggerMode.SetValue(PySpin.TriggerMode_On)
         self.isSoftwareTrigger = True
 
-        # Fix exposure time
+                           
         self.cam.ExposureAuto.SetValue(PySpin.ExposureAuto_Once)
 
     def set_white_balance_ratio(self, val, select='Red'):
@@ -119,7 +119,7 @@ class PySpinCam(object):
         self.cam.TriggerMode.SetValue(PySpin.TriggerMode_Off)
         node = PySpin.CEnumerationPtr(nodemap.GetNode('AcquisitionFrameRateAuto'))
         if PySpin.IsAvailable(node) and PySpin.IsWritable(node):
-            val = PySpin.CEnumEntryPtr(node.GetEntryByName("Off")).GetValue()  # Once, Continuous
+            val = PySpin.CEnumEntryPtr(node.GetEntryByName("Off")).GetValue()                    
             node.SetIntValue(val)
             self.cam.AcquisitionFrameRate.SetValue(fps)
             self.isSoftwareTrigger = False
@@ -140,7 +140,7 @@ class PySpinCam(object):
             self.cam.Height.SetValue(int(height / 2) * 2)
 
 
-# Multiple camera class (software sync)
+                                       
 class PySpinMultiCam(object):
     def __init__(self):
         self.spincams = []

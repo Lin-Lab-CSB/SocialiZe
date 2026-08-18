@@ -6,18 +6,18 @@ from .PySpinCam import PySpinCam, PySpinMultiCam
 class PySpinManager(object):
 
     def __init__(self):
-        # Retrieve singleton reference to system object
+                                                       
         self.system: PySpin.System = PySpin.System.GetInstance()
-        # Get current library version
+                                     
         version = self.system.GetLibraryVersion()
         
-        # Get camera list
+                         
         cam_list = self.system.GetCameras()
         num_cameras = cam_list.GetSize()
         self.cams = []
         self.serial2idx = {}
 
-        # Log the information
+                             
         print('Library version: %d.%d.%d.%d' % (version.major, version.minor, version.type, version.build))
         print('Number of cameras detected: %d' % num_cameras)
 
@@ -48,7 +48,7 @@ class PySpinManager(object):
 
         cam = self.cams[idx]
         spincam = PySpinCam(cam, self, idx)
-        # TODO: Make this more robust
+                                     
         spincam.cam.AcquisitionFrameRateEnable.SetValue(True)
         spincam.cam.AcquisitionFrameRate.SetValue(20)
 
@@ -75,7 +75,7 @@ class PySpinManager(object):
     def release(self):
         print("PySpinManager.py: Releasing system.")
 
-        # Release each camera if it's in use
+                                            
         for idx in range(len(self.cams)):
             print(f"Examining camera with idx: {idx}")
             if self.camera_in_use[idx] is not False:
@@ -86,16 +86,16 @@ class PySpinManager(object):
                         cam.release()
                         del cam
 
-                        # self.cam_list.Clear()
+                                               
                 except Exception as e:
                     print(f"Error releasing camera {idx}: {e}")
             
-            # Release the camera in self.cams
+                                             
             self.cams[idx].DeInit()
             
             del self.cams[idx]
 
-        # Release system instance
+                                 
         if self.system is not None:
             self.system.ReleaseInstance()
             self.system = None
