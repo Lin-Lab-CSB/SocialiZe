@@ -8,6 +8,7 @@
         type TrackerAlgorithm,
         type TrackerParameterSet,
     } from "$lib/helpers/trackingParams";
+    import { API_BASE_URL } from "$lib/utils/api";
 
     const fileUploadDragged: Writable<boolean> = writable(false);
 
@@ -73,7 +74,7 @@
         $trackingStatus = "Running offline tracking...";
 
         try {
-            const response = await fetch("http://localhost:8000/api/tracking/offline", {
+            const response = await fetch(`${API_BASE_URL}/api/tracking/offline`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
