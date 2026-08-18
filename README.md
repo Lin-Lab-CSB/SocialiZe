@@ -4,7 +4,7 @@
 
 ## About
 
-socialiZe provides behavioural neuroscientists with a toolkit to analyze social behaviour in zebrafish. It is a web application that allows users to *upload videos of zebrafish and analyze them using a variety of tools, or analyze them via a live videostream (will confirm this as the project progresses)*. The application is built using FastAPI, a Python framework for building APIs, and SvelteKit, a frontend framework for building web applications.
+SocialiZe is an open-source platform designed for programmable visual social stimulation and quantitative analysis of zebrafish social behavior. The platform features modular components for custom visual stimulus generation, automated live and offline video tracking, and a data analysis pipeline tailored for both moving-stimulus shoaling assays and conspecific video playback social preference assays.
 
 ## Installation and Usage
 
