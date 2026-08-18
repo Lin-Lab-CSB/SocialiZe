@@ -145,6 +145,8 @@ The parameter fields below the algorithm and preset can be adjusted when custom 
 
 The backend records the camera video and tracking data for the session. A tracking CSV is generated when tracking is enabled, including frame/time information, coordinates, detected area, algorithm, and parameter-set metadata. Position data from stimulus popouts may also be written as JSON.
 
+Each recording also writes a summary metadata JSON file in the same recording directory as the video. The summary includes recording timing, tracker settings, camera info, stimulus config, and generated artifact filenames.
+
 ## 7. Offline tracking
 
 Offline tracking analyzes a video without a live camera or stimulus presentation.
@@ -155,8 +157,6 @@ Offline tracking analyzes a video without a live camera or stimulus presentation
 4. Select a preset and adjust the displayed parameters if necessary.
 5. Click **Run Offline Tracking**.
 6. Wait for the status message reporting completion and the output filename.
-
-The uploaded video is stored by the backend in `backend/uploads/`. The tracking result is written to `backend/trajectories/` and is available through the returned trajectory path. If tracking fails, check the backend terminal for the error and confirm that the video can be decoded by OpenCV.
 
 ## 8. User-defined trajectory files
 
@@ -174,10 +174,10 @@ Depending on the workflow, socialiZe can produce or expose:
 
 - Recorded camera video, normally an `.mp4` file.
 - Tracking trajectories as `.csv` files.
-- Stimulus or position metadata as `.json` files.
-- Uploaded source videos under `backend/uploads/`.
-- Uploaded and generated trajectories under `backend/trajectories/`.
-- Backend recording files under `backend/recordings/` when that destination is used.
+- Recording summary metadata as `.json` files (`*_summary.json`) in the recording directory.
+- Stimulus or position metadata as `.json` files when popout position logging is used.
+- Uploaded source videos under `uploads/`.
+- Uploaded and generated trajectories under `trajectories/`.
 
 Tracking CSV exports contain a header even when no fish was detected. An empty tracking result therefore indicates that the run completed without accepted detections, rather than that the export was omitted.
 
@@ -217,5 +217,6 @@ Before each run:
 - Stimulus appearance and movement are verified in Preview.
 - Recording directory and file name are correct.
 - Duration and stimulus delay are correct.
+- Tracking algorithm, preset, and enabled state are recorded in the experiment notes.
 - The stimulus popout is open and visible if required.
 - The output directory has enough free space.
