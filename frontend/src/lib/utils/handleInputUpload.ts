@@ -11,6 +11,7 @@ import type { Writable } from "svelte/store";
  */
 export const handleFileUpload = async (file: string | Blob): Promise<{
     filename: string;
+    filepath: string;
     filesize: number;
     numLines: number;
 }> => {
@@ -38,7 +39,7 @@ export const handleFileUpload = async (file: string | Blob): Promise<{
         const filesize = r.filesize;
 
         // Get the number of lines in the CSV file.
-        const numLines = r.num_lines;
+        const numLines = Number(r.num_lines ?? 0);
 
         // Set dotProperties.test.file to the raw filename.
         dotProperties.update((n) => {
@@ -48,18 +49,20 @@ export const handleFileUpload = async (file: string | Blob): Promise<{
 
         return {
             filename: rawName,
+            filepath: filepath,
             filesize: filesize,
             numLines: numLines,
         }
     } else {
-        console.error("File upload failed");
+        let errorMessage = "File upload failed";
+        try {
+            const err = await response.json();
+            errorMessage = err?.detail || errorMessage;
+        } catch {
+            // Keep default error message when response body isn't JSON.
+        }
+        throw new Error(errorMessage);
     }
-
-    return {
-        filename: "",
-        filesize: 0,
-        numLines: 0,
-    };
 
 };
 

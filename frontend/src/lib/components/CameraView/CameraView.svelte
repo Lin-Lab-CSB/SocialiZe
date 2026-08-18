@@ -1,12 +1,29 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import { recordingStatus } from "$lib/stores/statusStore";
+    import {
+        recordingStatus,
+        trackingDotSizePercent,
+    } from "$lib/stores/statusStore";
     import { popoutWindow } from "$lib/stores/popoutStore";
     import { dotProperties } from "$lib/stores/dotTestStore";
+    import { unitProperties } from "$lib/stores/unitStore";
     import {camChoice} from "$lib/stores/cameraStore";
+    import { positionData } from "$lib/stores/loggingStore";
+
+    const API_BASE_URL = "http://127.0.0.1:8000";
 
     let videoStreamUrl: string = "";
     let ws: WebSocket;
+    let trackingVisible = false;
+    let frameWidth = 1920;
+    let frameHeight = 1200;
+    const TRACKING_DOT_MAX_DIAMETER_PX = 25;
+    let trackingDotDiameterPx = 20;
+    let cameraSwitchToken = 0;
+    let cameraError = "";
+    let pendingStart = false;
+    let stimulusSyncTimer: ReturnType<typeof setInterval> | undefined;
+    let stimulusUpdateChannel: BroadcastChannel | undefined;
 
     /**
      * Establishes a WebSocket connection and sets up event listeners.
@@ -16,6 +33,10 @@
 
         ws.onopen = () => {
             console.log("WebSocket connection established");
+            if (pendingStart || $recordingStatus === "recording") {
+                pendingStart = false;
+                sendStartMessage();
+            }
         };
 
         ws.onmessage = (event) => {
@@ -51,18 +72,90 @@
      * @param {string} data - The message data received from the WebSocket.
      */
     function handleOtherMessage(data: string) {
-        console.log("Received message:", data);
+        try {
+            const payload = JSON.parse(data);
+            if (payload.type === "tracking") {
+                frameWidth = payload.frame_width ?? frameWidth;
+                frameHeight = payload.frame_height ?? frameHeight;
+                $positionData = {
+                    x: payload.x,
+                    y: payload.y,
+                    angle: 0,
+                    timestamp: payload.time_s,
+                };
+                trackingVisible = Number.isFinite(payload.x) && Number.isFinite(payload.y);
+                return;
+            }
+        } catch {
+            console.log("Received message:", data);
+        }
     }
 
     /**
      * Closes the WebSocket connection and cleans up resources.
      */
     function cleanupWebSocket() {
+        stopStimulusSync();
         if (!ws){ return };
         ws.close();
         if (videoStreamUrl) {
             URL.revokeObjectURL(videoStreamUrl);
+            videoStreamUrl = "";
         }
+        trackingVisible = false;
+        $positionData = { x: 0, y: 0, angle: 0, timestamp: 0 };
+    }
+
+    function sendStimulusPosition(): void {
+        if (!ws || ws.readyState !== WebSocket.OPEN || $recordingStatus !== "recording") {
+            return;
+        }
+
+        const storageKey = $dotProperties.trajectory_filename
+            ? "fileDotSyncData"
+            : "manualDotSyncData";
+        const storedData = localStorage.getItem(storageKey);
+        if (!storedData) {
+            return;
+        }
+
+        try {
+            const stimulus = JSON.parse(storedData);
+            const x = Number(stimulus.x);
+            const y = Number(stimulus.y);
+            if (Number.isFinite(x) && Number.isFinite(y)) {
+                ws.send(JSON.stringify({
+                    command: "stimulus_position",
+                    x,
+                    y,
+                    timestamp_ms: Number(stimulus.timestampMs),
+                    elapsed_s: Number(stimulus.elapsedSeconds),
+                    requested_speed_px_s: Number(stimulus.requestedSpeedPxPerSecond),
+                    requested_interval_s: Number(stimulus.requestedIntervalSeconds),
+                }));
+            }
+        } catch {
+            // Ignore incomplete localStorage updates while the stimulus starts.
+        }
+    }
+
+    function startStimulusSync(): void {
+        stopStimulusSync();
+        sendStimulusPosition();
+        const recordingFps = Math.max(1, Number($dotProperties.test.recordingFps) || 25);
+        stimulusSyncTimer = setInterval(sendStimulusPosition, 1000 / recordingFps);
+    }
+
+    function stopStimulusSync(): void {
+        if (stimulusSyncTimer) {
+            clearInterval(stimulusSyncTimer);
+            stimulusSyncTimer = undefined;
+        }
+    }
+
+    $: {
+        const safePercent = Math.max(20, Math.min(100, Number($trackingDotSizePercent) || 80));
+        trackingDotDiameterPx = (safePercent / 100) * TRACKING_DOT_MAX_DIAMETER_PX;
     }
 
     /**
@@ -73,8 +166,30 @@
             let filename: string = $dotProperties.test.filename;
             let duration: number = $dotProperties.test.duration;
             let destination: string = $dotProperties.test.destination;
+            let recordingFps: number = Number($dotProperties.test.recordingFps) || 25;
+            const trackingDotSize = Math.max(20, Math.min(100, Number($trackingDotSizePercent) || 80));
+            const stimulusConfig = {
+                path: { ...$dotProperties.path },
+                shape: $dotProperties.shape,
+                colour: $dotProperties.colour,
+                opacity: $dotProperties.opacity,
+                widthPx: $dotProperties.width,
+                heightPx: $dotProperties.height,
+                radiusPx: $dotProperties.radius,
+                calibration: { ...$unitProperties },
+            };
 
-            ws.send(JSON.stringify({ command: "start", filename: filename, duration: duration, destination: destination }));
+            ws.send(JSON.stringify({
+                command: "start",
+                recording_name: filename,
+                duration: duration,
+                recording_directory: destination,
+                recording_fps: recordingFps,
+                tracking_dot_size_percent: trackingDotSize,
+                stimulus_config: stimulusConfig,
+            }));
+            startStimulusSync();
+            pendingStart = false;
 
             // Post a message to the popout window of the filename and duration
             // if ($popoutWindow) {
@@ -85,7 +200,9 @@
             //     });
             // }
         } else {
-            console.error("WebSocket is not open. Try running the backend using `uvicorn main:app --reload`.");
+            // Queue the start command so it is sent automatically once websocket connects.
+            pendingStart = true;
+            console.warn("WebSocket not open yet; recording start queued.");
         }
     }
 
@@ -93,68 +210,14 @@
      * Sends a stop message to the backend when recordingStatus is set to "stopped".
      */
     function sendStopMessage() {
+        pendingStart = false;
+        stopStimulusSync();
         if (ws && ws.readyState === WebSocket.OPEN) {
             console.log("Sending 'stop' message");
             ws.send(JSON.stringify({ command: "stop" }));
         }
+        trackingVisible = false;
     }
-
-    /**
-     * Handles the upload of a file.
-     * 
-     * @param file - The file to be uploaded, either as a string or a Blob.
-     * @returns A Promise that resolves to an object containing the filename, filesize, and number of lines in the uploaded file.
-     */
-    export const handleFileUpload = async (file: string | Blob): Promise<{
-        filename: string;
-        filesize: number;
-        numLines: number;
-    }> => {
-
-        const response = await fetch("http://localhost:8000/api/cam_status", {
-            method: "POST"
-        });
-
-        if (response.ok) {
-            console.log("Camera ");
-
-            // Use the response to get the file path.
-            const r = await response.json();
-
-            // Get the file path
-            const filepath = `http://localhost:8000${r.filepath}`;
-
-            // Get the raw name
-            const rawName = r.raw_filename;
-
-            // Get the file size
-            const filesize = r.filesize;
-
-            // Get the number of lines in the CSV file.
-            const numLines = r.num_lines;
-
-            // Set dotProperties.test.file to the raw filename.
-            dotProperties.update((n) => {
-                n.test.filename = rawName;
-                return n;
-            });
-
-            return {
-                filename: rawName,
-                filesize: filesize,
-                numLines: numLines,
-            }
-        } else {
-            console.error("File upload failed");
-        }
-
-        return {
-            filename: "",
-            filesize: 0,
-            numLines: 0,
-        };
-
-    };
 
     // onMount(() => {
     //     // Wait for backend camera readiness before opening websocket
@@ -178,7 +241,7 @@
      */
     async function waitForCameraReady(timeoutMs = 10000, intervalMs = 250) {
         const start = Date.now();
-        const url = 'http://localhost:8000/api/camera/camera-ready';
+        const url = `${API_BASE_URL}/api/camera/camera-ready`;
         while (Date.now() - start < timeoutMs) {
             try {
                 const r = await fetch(url);
@@ -201,30 +264,24 @@
      * @param intervalMs poll interval
      * @returns {Promise<boolean>} true if ready, false on timeout
      */
-    function setCameraSource(): void {
-        console.log(`camChoice (calling set enpoint): ${$camChoice}`)
-        // set new camera source
-        fetch("http://localhost:8000/api/camera/set", {
+    async function setCameraSource(device: string): Promise<void> {
+        console.log(`camChoice (calling set endpoint): ${device}`);
+        const response = await fetch(`${API_BASE_URL}/api/camera/set`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
                 "Access-Control-Allow-Origin": "*",
 
             },
-            body: JSON.stringify({device: $camChoice}),
-        })
-        .then((response) => {
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-        })
-        .catch((error) => {
-            console.error(
-                "There was a problem with camera setting: ",
-                error,
-            );
+            body: JSON.stringify({ device }),
         });
-        };
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            throw new Error(data.message ?? `Failed to set camera source (HTTP ${response.status})`);
+        }
+    }
 
     /**
      * Poll the backend readiness endpoint until camera is set or timeout.
@@ -232,27 +289,15 @@
      * @param intervalMs poll interval
      * @returns {Promise<boolean>} true if ready, false on timeout
      */
-    function closeCameraSource(): void {
-        // close potential existing camera feed
-        fetch("http://localhost:8000/api/camera/close", {
+    async function closeCameraSource(): Promise<void> {
+        const response = await fetch(`${API_BASE_URL}/api/camera/close`, {
             method: "POST",
-            // headers: {
-            //     "Content-Type": "application/json",
-            // },
-            // body: JSON.stringify({"device": Number(e.target.value)}),
-        })
-        .then((response) => {
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-        })
-        .catch((error) => {
-            console.error(
-                "There was a problem with camera closing: ",
-                error,
-            );
         });
-    };
+
+        if (!response.ok) {
+            throw new Error(`Failed to close camera source (HTTP ${response.status})`);
+        }
+    }
 
 
     $: {
@@ -266,39 +311,85 @@
     $: if ($camChoice !== "-1") {
         // Wait for backend camera readiness before opening websocket
         (async () => {
-            closeCameraSource();
-            cleanupWebSocket();  // Clean up any existing connection
-            setCameraSource();
-            
+            const currentToken = ++cameraSwitchToken;
+            const selectedDevice = $camChoice;
+
+            cleanupWebSocket();
+            cameraError = "";
+
+            try {
+                await closeCameraSource();
+            } catch (error) {
+                console.warn("Camera close before switch failed:", error);
+            }
+
+            try {
+                await setCameraSource(selectedDevice);
+            } catch (error) {
+                console.error("Camera source set failed:", error);
+                cameraError = error instanceof Error ? error.message : "Failed to set camera source";
+                return;
+            }
+
+            if (currentToken !== cameraSwitchToken) {
+                return;
+            }
+
             const ready = await waitForCameraReady(20000, 500); // 20s timeout
             if (!ready) {
-                console.warn('Camera not ready after timeout — attempting websocket anyway');
+                console.warn("Camera not ready after timeout; websocket will still try to connect.");
             }
+
+            if (currentToken !== cameraSwitchToken) {
+                return;
+            }
+
             await setupWebSocket();
         })();
 
     }
 
     onMount(() => {
-        // Cleanup function when the component is unmounted
-        return cleanupWebSocket;
+        if (typeof BroadcastChannel !== "undefined") {
+            stimulusUpdateChannel = new BroadcastChannel("socialize-stimulus-presentation");
+            stimulusUpdateChannel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+                if (event.data.type === "stimulus-update") {
+                    sendStimulusPosition();
+                }
+            };
+        }
+
+        return () => {
+            stimulusUpdateChannel?.close();
+            cleanupWebSocket();
+        };
     });
 </script>
 
 <div class="w-full h-auto flex items-center justify-center {$$props.class}">
-    <img src={videoStreamUrl} alt="Live Video Feed" />
+    {#if $camChoice === "-1"}
+        <div class="w-full h-full flex items-center justify-center aspect-square">
+            <p class="text-surface-400 text-sm">Please select a camera source</p>
+        </div>
+    {:else if cameraError}
+        <div class="w-full h-full flex items-center justify-center aspect-square px-4 text-center">
+            <p class="text-surface-400 text-sm">{cameraError}</p>
+        </div>
+    {:else}
+        {#if videoStreamUrl}
+            <div class="relative w-full max-w-5xl">
+                <img src={videoStreamUrl} alt="Camera feed" class="block w-full h-auto" />
+                {#if trackingVisible && $recordingStatus === "recording"}
+                    <div
+                        class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-red-500 shadow-lg"
+                        style={`left: ${(Math.max(0, Math.min(1, $positionData.x / frameWidth))) * 100}%; top: ${(Math.max(0, Math.min(1, $positionData.y / frameHeight))) * 100}%; width: ${trackingDotDiameterPx}px; height: ${trackingDotDiameterPx}px;`}
+                    />
+                {/if}
+            </div>
+        {:else}
+            <div class="w-full h-full flex items-center justify-center aspect-square">
+                <p class="text-surface-400 text-sm">Loading camera feed...</p>
+            </div>
+        {/if}
+    {/if}
 </div>
-
-<style>
-    .video-container {
-        width: 100%;
-        height: auto;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    img {
-        max-width: 100%;
-        height: auto;
-    }
-</style>

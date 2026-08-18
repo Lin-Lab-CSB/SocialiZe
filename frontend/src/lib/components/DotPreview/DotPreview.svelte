@@ -7,12 +7,16 @@
     import StimulusShape from "$lib/components/Stimulus/StimulusShape.svelte";
 
     export let baseDotRadius: number = 5; // Base value for dot radius
-    export let fps: number = 25;
 
     type DataPoint = {
         x: number;
         y: number;
         frame: number;
+        coords?: number;
+        X?: number;
+        Y?: number;
+        Frame?: number;
+        Coords?: number;
     };
 
     type TrailPoint = {
@@ -31,8 +35,8 @@
     let svgSize: number;
     let svgCenter: number;
     let currentIndex: number = 0;
-    let dotElement: SVGCircleElement;
-    let dotElementFlipped: SVGCircleElement;
+    let dotElement: SVGCircleElement | undefined;
+    let dotElementFlipped: SVGCircleElement | undefined;
     let animationInterval: number | NodeJS.Timeout | undefined;
     const text: Writable<string> = writable("");
     let previousPosition: { x: number; y: number } | null = null;
@@ -45,10 +49,19 @@
 
     let divWidth: number = 400;
     let pathData: string = "";
+    let lastTrajectoryFilename: string = "";
+    let lastAnimationIntervalMs: number = 0;
 
-    let frameskip: number = Math.round($dotProperties.path.jumpFactor * fps);
+    let trajectoryCursor = 0;
+    let trajectoryDistances: number[] = [];
+    let trajectoryLength = 0;
 
-    $: {frameskip = Math.round($dotProperties.path.jumpFactor * fps);}
+    $: {
+        const nextIntervalMs = Math.max(1, Math.round(1000 * Math.max(0.01, Number($dotProperties.path.jumpFactor) || 0.01)));
+        if (data.length > 0 && nextIntervalMs !== lastAnimationIntervalMs) {
+            restartAnimationTimer(nextIntervalMs);
+        }
+    }
 
     /**
      * This reactive statement updates the SVG size, center, dot radius, and scales the data points
@@ -100,6 +113,51 @@
 
         // Store the original scaled data
         originalData = data;
+        buildTrajectoryDistances();
+    }
+
+    function buildTrajectoryDistances(): void {
+        trajectoryDistances = [];
+        trajectoryLength = 0;
+
+        data.forEach((point, index) => {
+            if (index > 0) {
+                const previous = data[index - 1];
+                trajectoryLength += Math.hypot(point.x - previous.x, point.y - previous.y);
+            }
+            trajectoryDistances.push(trajectoryLength);
+        });
+    }
+
+    function pointAtDistance(distance: number): { point: DataPoint; index: number } {
+        if (data.length === 0) {
+            return { point: { x: 0, y: 0, frame: 0 }, index: 0 };
+        }
+
+        const targetDistance = Math.min(Math.max(0, distance), trajectoryLength);
+        let high = trajectoryDistances.findIndex((value) => value >= targetDistance);
+        if (high < 0) {
+            high = data.length - 1;
+        }
+
+        if (high === 0 || trajectoryDistances[high] === targetDistance) {
+            return { point: data[high], index: high };
+        }
+
+        const low = high - 1;
+        const segmentLength = trajectoryDistances[high] - trajectoryDistances[low];
+        const interpolation = segmentLength > 0
+            ? (targetDistance - trajectoryDistances[low]) / segmentLength
+            : 0;
+
+        return {
+            point: {
+                x: data[low].x + (data[high].x - data[low].x) * interpolation,
+                y: data[low].y + (data[high].y - data[low].y) * interpolation,
+                frame: data[low].frame + (data[high].frame - data[low].frame) * interpolation,
+            },
+            index: high,
+        };
     }
 
 
@@ -133,8 +191,11 @@
      * @throws {Error} If there is an error loading or parsing the CSV file.
      * @returns void
      */
-    async function loadFile(): Promise<void> {
+    async function loadFile(forceReloadText = false): Promise<void> {
         try {
+            if (forceReloadText) {
+                $text = "";
+            }
             if ($text === "") {
                 const response = await fetch(
                     `http://localhost:8000/trajectories/${$dotProperties.trajectory_filename}`,
@@ -146,11 +207,17 @@
                 dynamicTyping: true,
                 complete: (result) => {
                     // Store the original data
-                    rawdata = result.data.map((d) => ({
-                        x: d.x || 0,
-                        y: d.y || 0,
-                        frame: d.frame,
-                    }));
+                    rawdata = result.data.map((d, idx) => {
+                        const x = Number(d.x ?? d.X ?? 0);
+                        const y = Number(d.y ?? d.Y ?? 0);
+                        const frame = Number(d.frame ?? d.Frame ?? d.coords ?? d.Coords ?? idx);
+
+                        return {
+                            x: Number.isFinite(x) ? x : 0,
+                            y: Number.isFinite(y) ? y : 0,
+                            frame: Number.isFinite(frame) ? frame : idx,
+                        };
+                    });
 
                     // Initial scaling of data
                     scaleData();
@@ -160,11 +227,14 @@
 
                     // Remove any data points with missing/0 x or y values
                     data = data.filter((d) => d.x !== 0 && d.y !== 0);
+                    flipData();
+                    buildTrajectoryDistances();
 
                     if (data.length > 0) {
+                        trajectoryCursor = 0;
                         currentPosition = { x: data[0].x, y: data[0].y };
                         previousPosition = { x: data[0].x, y: data[0].y };
-                        animationInterval = setInterval(animateDot, 1000*$dotProperties.path.jumpFactor); // Start animation
+                        restartAnimationTimer();
                     }
                 },
             });
@@ -179,20 +249,30 @@
      * @returns void
      */
      function reloadFile(): void {
-        clearInterval(animationInterval); // Clear the animation interval
+          clearInterval(animationInterval); // Clear the animation interval
         currentIndex = 0; // Reset the current index
+        trajectoryCursor = 0;
         trail = []; // Reset the trail
         pathData = ""; // Reset the path data
 
         // Set data to the original scaled data
         data = originalData;
+        flipData();
+        buildTrajectoryDistances();
 
         if (data.length > 0) {
             currentPosition = { x: data[0].x, y: data[0].y };
             previousPosition = { x: data[0].x, y: data[0].y };
             rotation = 0;
-            animationInterval = setInterval(animateDot, 1000*$dotProperties.path.jumpFactor); // Start animation
+            restartAnimationTimer();
         }
+    }
+
+    function restartAnimationTimer(intervalMs?: number): void {
+        clearInterval(animationInterval);
+        const resolvedIntervalMs = intervalMs ?? Math.max(1, Math.round(1000 * Math.max(0.01, Number($dotProperties.path.jumpFactor) || 0.01)));
+        lastAnimationIntervalMs = resolvedIntervalMs;
+        animationInterval = setInterval(animateDot, resolvedIntervalMs);
     }
 
 
@@ -203,7 +283,7 @@
      */
     function updateTrail(
         currentData: DataPoint,
-        dotElement: SVGCircleElement,
+        dotElement?: SVGCircleElement,
         syncToStorage: boolean = true,
     ): void {
         if ($dotProperties.test.history) {
@@ -259,20 +339,17 @@
 
     /**
      * Animates the dot based on the current index and data.
-     * One full pass through the data takes data.length / frameskip * jumpFactor = data.length/fps seconds
+    * The selected speed determines how far along the uploaded path to move per tick.
      * 
      * @returns void
      */
     function animateDot(): void {
-        if (currentIndex >= data.length) {
-            // clearInterval(animationInterval);
-            console.log("Looping animation");
-            currentIndex = 0; // Loop back to start of data (without resetting log)
-        }
-
-        
-        let currentData = data[currentIndex];
-        let currentFlippedData = flippedData[currentIndex];
+        const selectedSpeed = Math.max(0, Number($dotProperties.path.speed) || 0);
+        const jumpFactor = Math.max(0, Number($dotProperties.path.jumpFactor) || 0);
+        const previewScale = svgSize / videoResolution.width;
+        const currentPoint = pointAtDistance(trajectoryCursor);
+        const currentData = currentPoint.point;
+        const currentFlippedData = flippedData[currentPoint.index];
 
         if (previousPosition && $dotProperties.shape === "stick") {
             const dx = currentData.x - previousPosition.x;
@@ -286,8 +363,10 @@
         currentPosition = { x: currentData.x, y: currentData.y };
         updateTrail(currentFlippedData, dotElementFlipped, false);
         updateTrail(currentData, dotElement, true);
-        currentIndex += frameskip;
-        console.log("Current index: ", currentIndex);
+        if (trajectoryLength > 0) {
+            trajectoryCursor = (trajectoryCursor + selectedSpeed * previewScale * jumpFactor) % trajectoryLength;
+        }
+        currentIndex = currentPoint.index;
     }
 
 
@@ -295,11 +374,20 @@
         $dotProperties.trajectory_filename = "";
         // Wait for filename to be set. Once it is, load the file using loadFile().
         subscriber = dotProperties.subscribe((dp) => {
-            if (dp.trajectory_filename !== "") {
+            const nextFilename = (dp.trajectory_filename || "").trim();
+
+            if (nextFilename !== "") {
+                if (nextFilename === lastTrajectoryFilename) {
+                    return;
+                }
+
+                lastTrajectoryFilename = nextFilename;
                 // Reset the animation
                 clearInterval(animationInterval);
-                loadFile();
+                loadFile(true);
             } else {
+                lastTrajectoryFilename = "";
+                lastAnimationIntervalMs = 0;
                 // Reset the animation
                 clearInterval(animationInterval);
                 // Reset the data
@@ -375,4 +463,10 @@
             /> -->
         </svg>
     </div>
+{:else}
+    {#if $dotProperties.trajectory_filename}
+        <div class="flex w-full h-full items-center justify-center text-center text-gray-400 p-6 {$$props.class}">
+            Error: Uploaded file has no valid data. Ensure the file is a CSV with columns "x", "y", and "frame".
+        </div>
+    {/if}
 {/if}

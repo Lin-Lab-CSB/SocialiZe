@@ -5,6 +5,8 @@ Wraps cv2.VideoCapture to implement the generic CameraSource interface.
 Works with USB webcams, video files, and network streams.
 """
 
+from __future__ import annotations
+
 import numpy as np
 import cv2
 from typing import Tuple

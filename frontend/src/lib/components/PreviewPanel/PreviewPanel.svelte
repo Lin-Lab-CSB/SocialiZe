@@ -15,7 +15,7 @@
     $: $arenaHeight = $arenaHeight;
     $: $arenaColour = $arenaColour;
 
-    let movementInterval: NodeJS.Timeout;
+    let movementInterval: NodeJS.Timeout | undefined;
     let dot: HTMLDivElement;
     let arena: HTMLDivElement;
     let rand: any;

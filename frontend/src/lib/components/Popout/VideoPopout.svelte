@@ -1,5 +1,4 @@
 <script lang="ts">
-    import Icon from "@iconify/svelte";
     import { onMount } from "svelte";
     import { type Writable, writable } from "svelte/store";
 
@@ -59,24 +58,6 @@
 <svelte:window on:keydown={onKeydown} />
 
 <div class="flex items-center justify-center {$$props.class}">
-    <!-- Control Buttons -->
-    <div class="fixed top-0 left-0 m-1 z-10 flex">
-        <!-- Close Button -->
-        <button class="btn variant-filled-primary p-1" on:click={closeWindow}>
-            <Icon icon="material-symbols:close-rounded" class="w-6 h-6" />
-        </button>
-        <!-- Help/Info Icon -->
-        <button
-            class="btn variant-filled-secondary p-1 ml-2"
-            title="Keybinds: 'q' to close, 'r' to reset, 'h' to toggle visibility"
-        >
-            <Icon
-                icon="material-symbols:help-outline-rounded"
-                class="w-6 h-6"
-            />
-        </button>
-    </div>
-
     <!-- Video -->
     <div class="border rounded-full w-screen h-screen z-10 border-red-500">
         <div class="w-full h-full relative -z-10">
@@ -86,7 +67,7 @@
                 muted
                 loop
                 width="100%"
-                src={`http://localhost:8000/uploads/${filename}`}
+                src={`http://localhost:8000/uploads/${filename ? encodeURIComponent(filename) : ""}`}
             >
 
             </video>

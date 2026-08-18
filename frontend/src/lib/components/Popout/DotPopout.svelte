@@ -65,7 +65,7 @@
     function startRecording(): void {
         // Send a message to the backend to start recording
         const message = {
-            destination: $recording.savePath.slice(12),
+            destination: $recording.savePath,
             filename: $recording.filename,
             duration: $recording.duration,
         };
@@ -90,9 +90,10 @@
         // Start the delay countdown
         $remainingTime = stimulusDelay;
         let countdown = setInterval(() => {
-            if ($remainingTime > 0) {
+            if ($remainingTime > 1) {
                 $remainingTime -= 1;
             } else {
+                $remainingTime = 0;
                 clearInterval(countdown);
                 // // To tell the preview to reset the path
                     window.opener.postMessage(
@@ -104,7 +105,7 @@
                     );
                 // Once the delay is over, start the duration countdown
                 $isStimulusVisible = true;
-                $remainingTime = $duration - stimulusDelay;
+                $remainingTime = $duration;
 
                 logPositionData = true;
 
@@ -112,6 +113,7 @@
                     if ($remainingTime > 0) {
                         $remainingTime -= 1;
                     } else {
+                        $remainingTime = 0;
                         logPositionData = false;
                         $isStimulusVisible = false;
                         clearInterval(countdown);
@@ -127,7 +129,7 @@
                     }
                 }, 1000);
             }
-        }, 1000);
+        }, stimulusDelay === 0 ? 0 : 1000);
     }
 
     /**
@@ -193,26 +195,40 @@
         link.href = "../src/app.postcss";
         document.head.appendChild(link);
 
-        window.addEventListener("message", (event) => {
+        const messageHandler = (event: MessageEvent) => {
             console.log(event.data.type);
             if (event.data.type === "INIT1") {
                 // Set the preview type to "file"
                 $previewType = "file";
                 handleINITMessage(event);
+                $isStimulusVisible = true;
             } else if (event.data.type === "INIT2") {
                 // Set the preview type to "dot"
                 $previewType = "dot";
                 handleINITMessage(event);
+                $isStimulusVisible = true;
 
                 // Set the path properties
+                const pathType: string = event.data.pathType;
                 const pathRadius: number = event.data.pathRadius;
+                const pathA: number = event.data.pathA;
+                const pathB: number = event.data.pathB;
+                const pathXFrequency: number = event.data.pathXFrequency;
+                const pathYFrequency: number = event.data.pathYFrequency;
                 const pathSpeed: number = event.data.pathSpeed;
+                const pathJumpFactor: number = event.data.pathJumpFactor;
                 const pathDirection: string = event.data.pathDirection;
 
                 // Update the path properties
                 dotProperties.update((dp) => {
+                    dp.path.type = pathType;
                     dp.path.radius = pathRadius;
+                    dp.path.a = pathA;
+                    dp.path.b = pathB;
+                    dp.path.xFrequency = pathXFrequency;
+                    dp.path.yFrequency = pathYFrequency;
                     dp.path.speed = pathSpeed;
+                    dp.path.jumpFactor = pathJumpFactor;
                     dp.path.direction = pathDirection;
                     return dp;
                 });
@@ -229,7 +245,9 @@
                 console.log(`Recording started for ${duration} seconds`);
                 startRecording();
             }
-        });
+        };
+
+        window.addEventListener("message", messageHandler);
 
         // Send a message that the popout window has been opened
         window.opener.postMessage(
@@ -238,12 +256,16 @@
             },
             "*",
         );
+
+        return () => {
+            window.removeEventListener("message", messageHandler);
+        };
     });
 </script>
 
 <svelte:window on:keydown={onKeydown} />
 
-<div class="flex w-full items-center justify-center {$$props.class}" style="padding:46.4px">
+<div class="flex w-full h-screen items-center justify-center {$$props.class}">
     <!-- Control Buttons -->
     <!-- <div class="fixed top-0 left-0 m-1 z-50 flex"> -->
         <!-- Help/Info Icon -->
@@ -273,23 +295,21 @@
                 bind:positionData={positionData}
                 key="fileDotSyncData"
                 visible={$isStimulusVisible}
-                showTrail={$isTrailVisible}
                 percentage={percentage}
                 logPositionData={logPositionData}
-                remainingTime={$remainingTime}
-                totalTime={$duration}
             />
             <!-- <DotPreview /> -->
         {:else if $previewType === "dot"}
-            <Mirror
-                bind:positionData={positionData}
-                key="manualDotSyncData"
-                visible={$isStimulusVisible}
-                percentage={percentage}
-                logPositionData={logPositionData}
-                remainingTime={$remainingTime}
-                totalTime={$duration}
-            />
+            <ManualDotPreview presentationOwner={true} class="w-full h-full" />
+            <div class="hidden">
+                <Mirror
+                    bind:positionData={positionData}
+                    key="manualDotSyncData"
+                    visible={$isStimulusVisible}
+                    percentage={percentage}
+                    logPositionData={logPositionData}
+                />
+            </div>
         {:else if $previewType === "none"}
             <div class="w-full h-full bg-gray-900"></div>
         {/if}

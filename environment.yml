@@ -6,11 +6,11 @@ dependencies:
     # Regular pip packages
     - fastapi
     - matplotlib
-    - numpy
+    - numpy==1.26.4
     - pandas
     - python-multipart
     - opencv-python
     - uvicorn
     - websockets
     # Wheels
-    - ./backend/wheels/spinnaker_python-4.0.0.116-cp310-cp310-win_amd64.whl
+    - ./backend/wheels/spinnaker_python-4.3.0.190-cp310-cp310-win_amd64.whl

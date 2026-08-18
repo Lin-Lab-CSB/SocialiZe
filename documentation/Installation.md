@@ -1,143 +1,88 @@
-# Installation Guide
+# Installation and Running Guide
+
+socialiZe has a SvelteKit frontend and a FastAPI backend. The first time you use the program, install the prerequisites and project dependencies. After that, you only need to start the frontend and backend.
 
 ## Prerequisites
 
-Here are some prerequisites you'll need to have ready on your system:
+Install the following before setting up socialiZe:
 
-1. Node.js
+1. [Node.js](https://nodejs.org/en/download/), for the SvelteKit frontend.
+2. [Anaconda](https://www.anaconda.com/download), for the Python and Conda backend environment. See the installation instructions for [Windows](https://docs.anaconda.com/anaconda/install/windows/), [macOS](https://docs.anaconda.com/anaconda/install/mac-os/), or [Linux](https://docs.anaconda.com/anaconda/install/linux/).
+3. [Git](https://git-scm.com/downloads), to download the source code.
+4. The [Spinnaker SDK](https://www.teledynevisionsolutions.com/support/downloads/), if you are using the FLIR camera.
 
-Install Node.js which is useful for developing server-side and networking applications. SvelteKit is built on top of it.
-
-You can download it from [here](https://nodejs.org/en/download/).
-
-2. Anaconda
-
-Since the backend of socialiZe uses an older Python version (limited by the compatibility of the Spinnaker SDK), you should use Conda to install the required version of Python.
-
-You can download Anaconda from [here](https://www.anaconda.com/download). For more instructions on setting it up on your system, follow the link below to your operating system:
-
-| Operating System |
-| ---------------- |
-| [Windows](https://docs.anaconda.com/anaconda/install/windows/) |
-| [macOS](https://docs.anaconda.com/anaconda/install/mac-os/) |
-| [Linux](https://docs.anaconda.com/anaconda/install/linux/) |
-
-3. Git
-
-Install Git which is a free and open source distributed version control system designed to handle everything from small to very large projects with speed and efficiency.
-
-You can download it from [here](https://git-scm.com/downloads).
-
-4. Spinnaker SDK
-
-Since the current implementation of socialiZe uses a FLIR camera, it needs the Spinnaker SDK for the rest of the application to interact with it. The SDK is not available through standard means (i.e., how Python packages are usually available through `pip`), and it must be downloaded directly from [FLIR](https://www.flir.ca/products/spinnaker-sdk/) which requires an account (free to create).
-
-Once the SDK is downloaded, extract the `.whl` file from the archive and save it to your Downloads directory. This will allow the Conda setup to recognize the SDK and install it as a part of the environment. For development, the SDK for Python 3.8 is being used, and it should be named with a similar convention to the following:
+The Spinnaker SDK requires a free account. Download the Windows SDK, extract its Python `.whl` file, and place it in `backend/wheels/`. The wheel must match the Python version and architecture in `environment.yml`. The current environment uses Python 3.10 and includes:
 
 ```
-spinnaker_python-3.0.0.118-cp38-cp38-win_amd64.whl
+spinnaker_python-4.3.0.190-cp310-cp310-win_amd64.whl
 ```
 
-Where `cp38` means Python 3.8, and `win_amd64` denotes the platform (in this case, Windows). If you have errors setting up the Conda environment, modify Line 13 of `environment.yml` to have the correct name of your downloaded Wheel file.
+If you use a different compatible SDK release, update the wheel filename in `environment.yml` as well. Do not use a wheel for a different Python version unless you also update the Python dependency and verify compatibility.
 
-## Setup
+## First-Time Installation
 
-Setup is divided into two parts: frontend and backend. The frontend is built using SvelteKit and the backend is built using FastAPI.
+Complete these steps once, when you first download the program or when you create a new development environment.
 
-Please use two separate terminals windows to setup/run the frontend and backend. Cloning the repository can be done in either terminal and will be required to setup both the frontend and backend (should be done only once when first downloading the program).
-
-### Cloning the repository
-
-1. Clone the repository
+### 1. Download the repository
 
 ```bash
-git clone https://github.com/LinLabGithub/Social.git
+git clone https://github.com/Lin-Lab-CSB/juvenile_fish_socialize.git
+cd juvenile_fish_socialize
 ```
 
-This will clone the repository into a folder named `Social` in your current directory. For example, if you called `git clone` from your `Downloads` directory, you will find the cloned repository in `~/Downloads/Social`.
+### 2. Create the backend environment
 
-2. Create the Conda environment
+Run this from the repository root:
 
 ```bash
 conda env create -f environment.yml
 ```
 
-This will create a Conda environment named `socialize` with all the required dependencies installed. The dependencies are listed in the `environment.yml` file.
+This creates a Conda environment named `socialize` and installs the Python dependencies, including the Spinnaker wheel in `backend/wheels/`.
 
-3. Activate the Conda environment
+### 3. Install frontend dependencies
 
-```bash
-conda activate socialize
-```
-
-This will activate the Conda environment. You will need to activate the Conda environment every time you want to run the backend.
-
-### Setting up the Frontend
-
-1. Navigate to the `frontend` directory
+Run this from the repository root:
 
 ```bash
 cd frontend
-```
-
-This will change your current directory to the `frontend` directory. Make sure you are in the `frontend` directory that is inside the `Social` directory you cloned in the first part of the setup.
-
-2. Install the dependencies
-
-```bash
 npm install
 ```
 
-This will install all the dependencies required to run the frontend. The dependencies are listed in the `package.json` file.
+The installation is now complete. Return to the repository root before following the run instructions, or open two terminals in the repository root.
 
-3. Run the frontend
+## Running socialiZe
 
-```bash
-npm run dev
-```
+Every time you use the program, start both the backend and frontend. Use two terminal windows so both servers can keep running.
 
-This will run the frontend in development mode. You can access the frontend at `localhost:5173` in your browser.
+### Terminal 1: Backend
 
-### Setting up the Backend
-
-1. Navigate to the `backend` directory
-
-```bash
-cd backend
-```
-
-This will change your current directory to the `backend` directory. Make sure you are in the `backend` directory that is inside the `Social` directory you cloned in the first part of the setup.
-
-2. Run the backend
-
-```bash
-uvicorn main:app --reload
-```
-
-This will run the FastAPI backend server which the frontend will be communicating with to receive the camera feed.
-
-## Post Installation
-
-After the setup is complete, you can run the frontend and backend using the following commands:
-
-### Activate the Environment
+From the repository root:
 
 ```bash
 conda activate socialize
+cd backend
+uvicorn main:app --reload
 ```
 
-NOTE: This should only be done in the Terminal that will be used to run the backend.
+Keep this terminal open while using the program. The backend serves the API and camera connection.
 
-### Running the Frontend
+### Terminal 2: Frontend
+
+From the repository root:
 
 ```bash
 cd frontend
 npm run dev
 ```
 
-### Running the Backend
+Open [http://localhost:5173](http://localhost:5173) in your browser. Stop both servers with `Ctrl+C` when you are finished.
+
+### Running the backend from the repository root
+
+Instead of changing to `backend`, you can run this command from the repository root after activating the environment:
 
 ```bash
-cd backend
-uvicorn main:app --reload
+conda activate socialize
+uvicorn main:app --reload --app-dir backend
 ```

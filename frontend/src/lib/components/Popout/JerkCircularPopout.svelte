@@ -256,26 +256,12 @@
 <div class="flex items-center justify-center {$$props.class}">
     <!-- Control Buttons -->
     <div class="fixed top-0 left-0 m-1 z-50 flex">
-        <!-- Close Button -->
-        <button class="btn variant-filled-primary p-1" on:click={closeWindow}>
-            <Icon icon="material-symbols:close-rounded" class="w-6 h-6" />
-        </button>
         <!-- Reset Button -->
         <button
-            class="btn variant-filled-tertiary p-1 ml-2"
+            class="btn variant-filled-tertiary p-1"
             on:click={resetPath}
         >
             <Icon icon="material-symbols:refresh-rounded" class="w-6 h-6" />
-        </button>
-        <!-- Help/Info Icon -->
-        <button
-            class="btn variant-filled-secondary p-1 ml-2"
-            title="Keybinds: 'q' to close, 'r' to reset, 'h' to toggle visibility"
-        >
-            <Icon
-                icon="material-symbols:help-outline-rounded"
-                class="w-6 h-6"
-            />
         </button>
     </div>
 
