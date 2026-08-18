@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from typing import Any, Dict, List, Optional
 from routers import ws
 
@@ -27,6 +28,7 @@ from tracking import (
 )
 
 router = APIRouter()
+offline_tracking_cancel = threading.Event()
 
 
 def _resolve_ffmpeg_exe() -> Optional[str]:
@@ -327,6 +329,7 @@ async def set_tracking_config(config: TrackingConfigRequest):
 
 
 def _run_offline_tracking(request: OfflineTrackingRequest) -> Dict[str, Any]:
+    offline_tracking_cancel.clear()
     source_path = os.path.join("uploads", request.video_filename)
     if not os.path.exists(source_path):
         raise ValueError(f"Video file not found: {request.video_filename}")
@@ -362,6 +365,8 @@ def _run_offline_tracking(request: OfflineTrackingRequest) -> Dict[str, Any]:
             background_frame_count = max(1, int(tracker.params.get("NUM_BG_FRAMES", 1)))
             background_frames = []
             for _ in range(background_frame_count):
+                if offline_tracking_cancel.is_set():
+                    raise RuntimeError("Offline tracking canceled")
                 ret, frame = capture.read()
                 if not ret:
                     break
@@ -376,6 +381,8 @@ def _run_offline_tracking(request: OfflineTrackingRequest) -> Dict[str, Any]:
             background_frames.clear()
 
         while True:
+            if offline_tracking_cancel.is_set():
+                raise RuntimeError("Offline tracking canceled")
             ret, frame = capture.read()
             if not ret:
                 break
@@ -417,7 +424,18 @@ async def offline_tracking(request: OfflineTrackingRequest):
 
     return result
 
-                                                                 
+
+@router.post(
+    "/tracking/offline/cancel",
+    name="Cancel Offline Tracking",
+    response_description="Cancel all offline tracking jobs.",
+)
+async def cancel_offline_tracking():
+    offline_tracking_cancel.set()
+    return {"success": True}
+
+
+######################## Other endpoints ########################
 
 
 @router.post(

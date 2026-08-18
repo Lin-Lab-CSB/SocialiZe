@@ -5,6 +5,7 @@
     import { writable, type Writable } from "svelte/store";
     import { isPathReset } from "$lib/stores/dotState";
     import StimulusShape from "$lib/components/Stimulus/StimulusShape.svelte";
+    import { API_BASE_URL } from "$lib/utils/api";
 
     export let baseDotRadius: number = 5; // Base value for dot radius
 
@@ -198,7 +199,7 @@
             }
             if ($text === "") {
                 const response = await fetch(
-                    `http://localhost:8000/trajectories/${$dotProperties.trajectory_filename}`,
+                    `${API_BASE_URL}/trajectories/${$dotProperties.trajectory_filename}`,
                 );
                 $text = await response.text();
             }

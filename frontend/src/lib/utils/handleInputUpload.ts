@@ -1,4 +1,5 @@
 import { dotProperties } from "$lib/stores/dotTestStore";
+import { API_BASE_URL } from "$lib/utils/api";
 import Papa from "papaparse";
 import type { Writable } from "svelte/store";
 
@@ -18,7 +19,7 @@ export const handleFileUpload = async (file: string | Blob): Promise<{
     const formData = new FormData();
     formData.append("file", file);
 
-    const response = await fetch("http://localhost:8000/api/upload", {
+    const response = await fetch(`${API_BASE_URL}/api/upload`, {
         method: "POST",
         body: formData,
     });
@@ -30,7 +31,7 @@ export const handleFileUpload = async (file: string | Blob): Promise<{
         const r = await response.json();
 
         // Get the file path
-        const filepath = `http://localhost:8000${r.filepath}`;
+        const filepath = `${API_BASE_URL}${r.filepath}`;
 
         // Get the raw name
         const rawName = r.raw_filename;

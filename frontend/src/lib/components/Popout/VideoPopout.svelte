@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { type Writable, writable } from "svelte/store";
+    import { API_BASE_URL } from "$lib/utils/api";
 
     // Stores
     let invisible: Writable<boolean> = writable(false);
@@ -67,7 +68,7 @@
                 muted
                 loop
                 width="100%"
-                src={`http://localhost:8000/uploads/${filename ? encodeURIComponent(filename) : ""}`}
+                src={`${API_BASE_URL}/uploads/${filename ? encodeURIComponent(filename) : ""}`}
             >
 
             </video>
