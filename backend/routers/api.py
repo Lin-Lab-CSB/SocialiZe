@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 from typing import Any, Dict, List, Optional
 from routers import ws
 
@@ -27,6 +28,7 @@ from tracking import (
 )
 
 router = APIRouter()
+offline_tracking_cancel = threading.Event()
 
 
 def _resolve_ffmpeg_exe() -> Optional[str]:
@@ -36,7 +38,7 @@ def _resolve_ffmpeg_exe() -> Optional[str]:
         return exe
 
     try:
-        import imageio_ffmpeg  # type: ignore
+        import imageio_ffmpeg                
 
         return imageio_ffmpeg.get_ffmpeg_exe()
     except Exception:
@@ -138,7 +140,7 @@ class OfflineTrackingRequest(BaseModel):
     params: Optional[Dict[str, Any]] = None
 
 
-######################## General endpoints ########################
+                                                                   
 
 @router.get(
         "/ping",
@@ -166,7 +168,7 @@ async def ping():
 async def echo(data):
     return data
 
-######################## Camera-related endpoints ########################
+                                                                          
 
 @router.get(
     "/camera/camera-ready",
@@ -175,7 +177,7 @@ async def echo(data):
     response_description="Camera readiness status",
 )
 async def camera_ready():
-    # Import locally to avoid circular imports at module load
+                                                             
     try:
         from routers import ws as ws_router
         ready = ws_router.camera_source is not None
@@ -189,7 +191,7 @@ async def camera_ready():
         response_description="A success message.",
 )
 async def set_camera(source: CamSource):
-    # `device` will only hold one thing
+                                       
     cam_args = {}
     device = int(source.device)
     if device == 0:
@@ -212,15 +214,15 @@ async def set_camera(source: CamSource):
                 'fps': 25,
                 'width': 1920,
                 'height': 1200,
-                # 'brightness': 128,
-                # 'autofocus': 1,
+                                    
+                                 
             }
         }
-    # camera_source = get_default_camera_source()
+                                                 
     try:
         print("creating camera source")
-        # Camera initialization can be slow/blocking (especially PySpin), so run it in a worker thread.
-        # PySpin enumeration can also be transient right after reconnect/release, so retry briefly.
+                                                                                                       
+                                                                                                   
         if device == 0:
             max_attempts = 3
             last_error: Optional[Exception] = None
@@ -247,7 +249,7 @@ async def set_camera(source: CamSource):
             "configured_at": datetime.now().isoformat(),
         })
         print("setting camera source")
-        # Safely set the camera source using the async swap function
+                                                                    
         await ws.async_set_camera_source(src)
     except Exception as e:
         print(f"Error setting camera source: {e}")
@@ -276,10 +278,10 @@ async def get_camera_sources():
         response_description="Success message.",
 )
 async def close_camera_source():
-    # Import locally to avoid circular imports at module load
+                                                             
     try:
         from routers import ws as ws_router
-        # Use the async swap to safely release and clear the camera source
+                                                                          
         await ws_router.async_set_camera_source(None)
         ws_router.set_camera_source_info({})
         msg = "Success"
@@ -327,6 +329,7 @@ async def set_tracking_config(config: TrackingConfigRequest):
 
 
 def _run_offline_tracking(request: OfflineTrackingRequest) -> Dict[str, Any]:
+    offline_tracking_cancel.clear()
     source_path = os.path.join("uploads", request.video_filename)
     if not os.path.exists(source_path):
         raise ValueError(f"Video file not found: {request.video_filename}")
@@ -362,6 +365,8 @@ def _run_offline_tracking(request: OfflineTrackingRequest) -> Dict[str, Any]:
             background_frame_count = max(1, int(tracker.params.get("NUM_BG_FRAMES", 1)))
             background_frames = []
             for _ in range(background_frame_count):
+                if offline_tracking_cancel.is_set():
+                    raise RuntimeError("Offline tracking canceled")
                 ret, frame = capture.read()
                 if not ret:
                     break
@@ -376,6 +381,8 @@ def _run_offline_tracking(request: OfflineTrackingRequest) -> Dict[str, Any]:
             background_frames.clear()
 
         while True:
+            if offline_tracking_cancel.is_set():
+                raise RuntimeError("Offline tracking canceled")
             ret, frame = capture.read()
             if not ret:
                 break
@@ -417,6 +424,17 @@ async def offline_tracking(request: OfflineTrackingRequest):
 
     return result
 
+
+@router.post(
+    "/tracking/offline/cancel",
+    name="Cancel Offline Tracking",
+    response_description="Cancel all offline tracking jobs.",
+)
+async def cancel_offline_tracking():
+    offline_tracking_cancel.set()
+    return {"success": True}
+
+
 ######################## Other endpoints ########################
 
 
@@ -429,7 +447,7 @@ async def plot_data(data: List[Dict[str, float]]):
 
     print("Plotting data")
 
-    plt.ioff()  # Turn off interactive mode to prevent plot display
+    plt.ioff()                                                     
 
     x_values = [data[i]['x'] for i in range(len(data))]
     y_values = [data[i]['y'] for i in range(len(data))]
@@ -438,12 +456,12 @@ async def plot_data(data: List[Dict[str, float]]):
     fig, ax = plt.subplots()
     ax.plot(x_values, y_values)
 
-    # Save the plot to a temporary file
+                                       
     with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as temp_file:
         plot_filepath = temp_file.name
         plt.savefig(plot_filepath, format='png')
 
-    # Return the plot image as a response
+                                         
     with open(plot_filepath, "rb") as file:
         plot_data = file.read()
 
@@ -479,7 +497,7 @@ async def upload_file(file: UploadFile = File(...)):
     if not raw_name:
         raise HTTPException(status_code=400, detail="Missing filename")
 
-    # Normalize filename to avoid path traversal and illegal path characters.
+                                                                             
     safe_name = re.sub(r"[^A-Za-z0-9._\- ]", "_", raw_name)
     if not safe_name:
         raise HTTPException(status_code=400, detail="Invalid filename")
@@ -487,7 +505,7 @@ async def upload_file(file: UploadFile = File(...)):
     os.makedirs("uploads", exist_ok=True)
     os.makedirs("trajectories", exist_ok=True)
 
-    # Check if the file is a video
+                                  
     guessed_mime = mimetypes.guess_type(safe_name)[0] or ""
     content_type = str(file.content_type or "")
     is_video = guessed_mime.startswith('video') or content_type.startswith('video/')
@@ -497,7 +515,7 @@ async def upload_file(file: UploadFile = File(...)):
         with open(upload_path, 'wb') as buffer:
             shutil.copyfileobj(file.file, buffer)
 
-        # Fast path: keep common web-playable containers as-is to avoid upload latency.
+                                                                                       
         ext = Path(safe_name).suffix.lower()
         web_friendly_exts = {".mp4", ".webm", ".ogg", ".ogv"}
         safe_codec_tags = {"h264", "avc1", "vp80", "vp90", "av01"}
@@ -508,7 +526,7 @@ async def upload_file(file: UploadFile = File(...)):
         playback_size = os.path.getsize(upload_path)
         transcoded = False
 
-        # Slow path: transcode uncommon containers, or MP4s with non-browser-safe codec tags.
+                                                                                             
         should_transcode = (ext not in web_friendly_exts) or (
             ext == ".mp4" and codec_tag and codec_tag not in safe_codec_tags
         )
@@ -523,7 +541,7 @@ async def upload_file(file: UploadFile = File(...)):
             except Exception as err:
                 print(f"Video transcode failed, using original: {err}")
 
-        # Return the filename and the file size
+                                               
         return {
             "filepath": playback_rel,
             "filesize": playback_size,
@@ -533,14 +551,14 @@ async def upload_file(file: UploadFile = File(...)):
             "codec_tag": codec_tag,
         }
     
-    # Check if the file is a .csv
+                                 
     elif safe_name.lower().endswith('.csv'):
         trajectory_path = os.path.join('trajectories', safe_name)
         with open(trajectory_path, 'wb') as buffer:
             shutil.copyfileobj(file.file, buffer)
         
-        # Validate trajectory schema and count lines.
-        # Require x and y columns, and at least one additional third column with any name.
+                                                     
+                                                                                          
         num_lines = 0
         with open(trajectory_path, 'r', encoding='utf-8', errors='ignore', newline='') as buffer:
             reader = csv.reader(buffer)
@@ -558,7 +576,7 @@ async def upload_file(file: UploadFile = File(...)):
                     detail="Invalid trajectory CSV format. Expected headers with x, y, and at least one additional column.",
                 )
 
-            # Include header line in the count
+                                              
             num_lines = 1 + sum(1 for _ in reader)
         
         return {
@@ -568,7 +586,7 @@ async def upload_file(file: UploadFile = File(...)):
             "num_lines": num_lines,
         }
 
-    # If the file is neither a video nor a .csv, return an error
+                                                                
     raise HTTPException(status_code=400, detail="Invalid file format")
 
 @router.post("/log/")
@@ -576,26 +594,26 @@ async def log_data(log_data: LogData):
     print("Logging data to file:", log_data.filename)
     print("Directory:", log_data.path)
 
-    # Get the user's documents directory
+                                        
     documents_dir = os.path.join(os.path.expanduser('~'), 'Documents')
 
-    # Get the directory to save the file in
+                                           
     save_dir = log_data.path.split('/')[:-1]
     save_dir = '/'.join(save_dir)
     print(os.path.join(documents_dir, save_dir))
 
-    # Check if log_data.path is a valid directory in the user's documents directory
+                                                                                   
     if not os.path.exists(os.path.join(documents_dir, save_dir)):
-        # Create the directory
+                              
         os.makedirs(os.path.join(documents_dir, save_dir))
 
-    # Check if the file is a .json
+                                  
     if log_data.filename.endswith('.json'):
-        # Write the data to a JSON file
+                                       
         with open(os.path.join(documents_dir, save_dir, log_data.filename), 'w') as buffer:
             json.dump(log_data.model_dump(include={'data'}), buffer, indent=4)
 
         return {"success": True}
     
-    # If the file is not a .json, return an error
+                                                 
     return {"error": "Invalid file format"}

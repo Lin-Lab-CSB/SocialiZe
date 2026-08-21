@@ -1,19 +1,17 @@
 import os
-
-from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
-from routers import api, ws
 from contextlib import asynccontextmanager
 
-
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
-# Initialize your camera source at startup
+from routers import api, ws
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
 
-    # Release camera source
     try:
         camera_source = ws.get_camera_source()
         if not camera_source:
@@ -25,7 +23,12 @@ async def lifespan(app: FastAPI):
         print(f"Error releasing camera source: {e}")
 
 
-app = FastAPI(title="socialiZe", version="0.1.0", summary="A user-friendly suite of tools to study the social behaviour of zebrafish.", lifespan=lifespan)
+app = FastAPI(
+    title="socialiZe",
+    version="0.1.0",
+    summary="A user-friendly suite of tools to study the social behaviour of zebrafish.",
+    lifespan=lifespan,
+)
 
 origins = ["*"]
 
@@ -37,7 +40,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Create the directories if they don't exist
 os.makedirs("uploads", exist_ok=True)
 os.makedirs("trajectories", exist_ok=True)
 os.makedirs("recordings", exist_ok=True)

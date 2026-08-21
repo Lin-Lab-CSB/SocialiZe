@@ -1,8 +1,7 @@
 <script lang="ts">
     import { camChoice, camOptions } from "$lib/stores/cameraStore";
     import { onMount } from "svelte";
-
-    const API_BASE_URL = "http://127.0.0.1:8000";
+    import { API_BASE_URL } from "$lib/utils/api";
     let isLoading = true;
     
     // function update_selection(options: Array<number>) {
