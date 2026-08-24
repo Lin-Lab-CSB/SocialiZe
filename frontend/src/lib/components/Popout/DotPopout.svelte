@@ -3,6 +3,7 @@
     import Icon from "@iconify/svelte";
     import { type Writable, writable } from "svelte/store";
     import { dotProperties } from "$lib/stores/dotTestStore";
+    import { arenaWidth, arenaHeight, arenaColour } from "$lib/stores/arenaStore";
     import DotPreview from "../DotPreview/DotPreview.svelte";
     import JerkCircularPopout from "./JerkCircularPopout.svelte";
     import ManualDotPreview from "../DotPreview/ManualDotPreview.svelte";
@@ -89,6 +90,7 @@
 
         // Start the delay countdown
         $remainingTime = stimulusDelay;
+        $isStimulusVisible = false;
         let countdown = setInterval(() => {
             if ($remainingTime > 1) {
                 $remainingTime -= 1;
@@ -188,6 +190,15 @@
         stimulusDelay = event.data.stimulusDelay;
     }
 
+    function handlePopoutInitMessage(event: MessageEvent): void {
+        arenaWidth.set(event.data.arenaWidth);
+        arenaHeight.set(event.data.arenaHeight);
+        arenaColour.set(event.data.arenaColour);
+        dotProperties.set(event.data.properties);
+        $previewType = "dot";
+        $isStimulusVisible = true;
+    }
+
     onMount(() => {
         // Add the Tailwind CSS styles to the head of the document
         const link = document.createElement("link");
@@ -201,12 +212,14 @@
                 // Set the preview type to "file"
                 $previewType = "file";
                 handleINITMessage(event);
-                $isStimulusVisible = false;
+                $isStimulusVisible = true;
+            } else if (event.data.type === "POPOUT_INIT") {
+                handlePopoutInitMessage(event);
             } else if (event.data.type === "INIT2") {
                 // Set the preview type to "dot"
                 $previewType = "dot";
                 handleINITMessage(event);
-                $isStimulusVisible = false;
+                $isStimulusVisible = true;
 
                 // Set the path properties
                 const pathType: string = event.data.pathType;
@@ -250,6 +263,12 @@
         window.addEventListener("message", messageHandler);
 
         // Send a message that the popout window has been opened
+        window.opener.postMessage(
+            {
+                type: "POPOUT_READY",
+            },
+            "*",
+        );
         window.opener.postMessage(
             {
                 type: "POPOUT_OPENED",

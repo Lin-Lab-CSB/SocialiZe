@@ -123,12 +123,6 @@
     }
 
     onMount(() => {
-        // Add the Tailwind CSS styles to the head of the document
-        const link = document.createElement("link");
-        link.rel = "stylesheet";
-        link.href = "../src/app.postcss";
-        document.head.appendChild(link);
-
         window.addEventListener("message", (event) => {
             if (event.data.type === "INIT") {
                 const properties = event.data.properties;
@@ -202,6 +196,8 @@
             }
         });
 
+        window.opener?.postMessage({ type: "POPOUT_READY" }, "*");
+
         // Set the random seed
         rand = SeededRandom(1234);
 
@@ -254,7 +250,7 @@
 
 <svelte:window on:keydown={onKeydown} />
 
-<div class="flex items-center justify-center {$$props.class}">
+<div class="relative flex h-full w-full items-center justify-center {$$props.class}">
     <!-- Control Buttons -->
     <div class="fixed top-0 left-0 m-1 z-50 flex">
         <!-- Reset Button -->
@@ -268,12 +264,11 @@
 
     <!-- Arena -->
     <div
-        class="border rounded-full"
+        class="relative rounded-full border-2 border-white"
         style="
             width: {arenaWidth}%;
             height: {arenaHeight}%;
             background-color: {arenaColour};
-            z-index: -10;
         "
         bind:this={arena}
     >
