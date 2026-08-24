@@ -20,6 +20,7 @@
     import { dotProperties } from "$lib/stores/dotTestStore";
     import ManualDotPreview from "$lib/components/DotPreview/ManualDotPreview.svelte";
     import { popoutWindow } from "$lib/stores/popoutStore";
+    import { arenaWidth, arenaHeight, arenaColour } from "$lib/stores/arenaStore";
     import {
         buildTrackerParams,
         getTrackerPresetDefaults,
@@ -31,9 +32,32 @@
 
     let stimulusType: "dot" | "video" = "dot";
     let trackingMode: "live" | "offline" = "live";
+    let popoutReadyListenerAdded = false;
+
+    function sendDotPopoutInit(): void {
+        if (!$popoutWindow || $popoutWindow.closed) return;
+
+        $popoutWindow.postMessage({
+            type: "POPOUT_INIT",
+            arenaWidth: $arenaWidth,
+            arenaHeight: $arenaHeight,
+            arenaColour: $arenaColour,
+            properties: $dotProperties,
+        }, "*");
+    }
 
     function openDotPopout() {
         if ($popoutWindow && !$popoutWindow.closed) return;
+
+        if (!popoutReadyListenerAdded) {
+            window.addEventListener("message", (event) => {
+                if (event.source === $popoutWindow && event.data.type === "POPOUT_READY") {
+                    sendDotPopoutInit();
+                }
+            });
+            popoutReadyListenerAdded = true;
+        }
+
         $popoutWindow = window.open('/popout/dot', '_blank', 'width=526,height=526');
     }
 

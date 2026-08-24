@@ -7,10 +7,23 @@
     
 
     let messageListenerAdded = false;
+    let readyListenerAdded = false;
 
     // Button handlers
     const popout = () => {
         console.log("Popout");
+
+        if (!readyListenerAdded) {
+            window.addEventListener('message', (event) => {
+                if (event.source === $popoutWindow && event.data.type === 'POPOUT_READY') {
+                    $popoutWindow?.postMessage({
+                        type: 'INIT',
+                        properties: $dotProperties
+                    }, '*');
+                }
+            });
+            readyListenerAdded = true;
+        }
 
         // Collect the params from the stores
         const params = new URLSearchParams({
