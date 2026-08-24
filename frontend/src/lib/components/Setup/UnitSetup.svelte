@@ -14,7 +14,12 @@
             return;
         }
 
-        unitProperties.update((u) => ({ ...u, mmPerPx }));
+        unitProperties.update((u) => ({
+            ...u,
+            mmPerPx,
+            calibrationId: "",
+            calibratedAt: "",
+        }));
     }
 
     function markCalibrationVerified(): void {
@@ -65,19 +70,25 @@
         <!-- Settings -->
         <div class="flex flex-col justify-center w-full pr-2">
             <div>
-                <label for="mm" class="font-semibold">Milimeters:</label>
-                <input id="mm" type="number" min="0.01" max="100" bind:value={$unitProperties.mm} class="input" />
+                <label for="mm" class="font-semibold">Known length:</label>
+                <div class="relative">
+                    <input id="mm" type="number" min="0.01" max="100" step="0.01" bind:value={$unitProperties.mm} class="input pr-10" />
+                    <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">mm</span>
+                </div>
             </div>
         </div>
         <div class="flex flex-col justify-center w-full pr-2">
             <div>
-                <label for="px" class="font-semibold">Pixels:</label>
-                <input id="px" type="number" min="0.01" max="100" bind:value={$unitProperties.px} class="input" />
+                <label for="px" class="font-semibold">Reference length:</label>
+                <div class="relative">
+                    <input id="px" type="number" min="0.01" max="1000" step="1" bind:value={$unitProperties.px} class="input pr-10" />
+                    <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">px</span>
+                </div>
             </div>
         </div>
         <div class="flex flex-col justify-center w-full pr-2">
             <div>
-                <label for="mmperpx" class="font-semibold">mm per px (4 s.f.):</label>
+                <label for="mmperpx" class="font-semibold">Scale (mm/px):</label>
                 <label id= "mmperpx" for="radius" class="font-bold">
                     {parseFloat(($unitProperties.mm / $unitProperties.px).toPrecision(4))}
                 </label>
@@ -111,9 +122,9 @@
             class="btn variant-filled-primary w-full mt-2"
             on:click={markCalibrationVerified}
         >
-            Record Physical Calibration
+            Confirm Display Calibration
         </button>
         {#if $unitProperties.calibratedAt}
-            <p class="mt-2 text-sm">Calibration {$unitProperties.calibrationId} recorded {$unitProperties.calibratedAt}.</p>
+            <p class="mt-2 text-sm">Display calibration confirmed {$unitProperties.calibratedAt}.</p>
         {/if}
     </div>

@@ -201,12 +201,12 @@
                 // Set the preview type to "file"
                 $previewType = "file";
                 handleINITMessage(event);
-                $isStimulusVisible = true;
+                $isStimulusVisible = false;
             } else if (event.data.type === "INIT2") {
                 // Set the preview type to "dot"
                 $previewType = "dot";
                 handleINITMessage(event);
-                $isStimulusVisible = true;
+                $isStimulusVisible = false;
 
                 // Set the path properties
                 const pathType: string = event.data.pathType;
@@ -300,7 +300,9 @@
             />
             <!-- <DotPreview /> -->
         {:else if $previewType === "dot"}
-            <ManualDotPreview presentationOwner={true} class="w-full h-full" />
+            {#if $isStimulusVisible}
+                <ManualDotPreview presentationOwner={true} class="w-full h-full" />
+            {/if}
             <div class="hidden">
                 <Mirror
                     bind:positionData={positionData}

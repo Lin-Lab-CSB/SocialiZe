@@ -35,6 +35,7 @@
     let directoryName: Writable<string> = writable(`${$experimenterName ? `~/Documents/${$experimenterName}` : "~/Documents/socialiZe"}/recordings/`);
     let recordingName: Writable<string> = writable("");
     let manualDirectoryOverride = false;
+    let directoryPickerError = "";
     let manualRecordingNameOverride = false;
     let recordingDuration: number = 0;
     let adaptationDuration: number = 0;
@@ -102,8 +103,30 @@
         manualDirectoryOverride = true;
     }
 
-    function onRecordingNameInput(): void {
+    async function pickRecordingDirectory(): Promise<void> {
+        directoryPickerError = "";
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/recording/pick-directory`);
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(result.detail || `Folder picker failed (HTTP ${response.status})`);
+            }
+
+            if (result.path) {
+                $directoryName = result.path;
+                manualDirectoryOverride = true;
+            }
+        } catch (error) {
+            directoryPickerError = error instanceof Error ? error.message : "Folder picker failed.";
+        }
+    }
+
+    function onRecordingNameStemInput(event: Event): void {
         manualRecordingNameOverride = true;
+        const input = event.currentTarget as HTMLInputElement;
+        const stem = input.value.replace(/\.mp4$/i, "");
+        $recordingName = stem ? `${stem}.mp4` : "";
     }
 
     function handleButtonClick(): void {
@@ -200,6 +223,7 @@
             $popoutWindow.postMessage({
                 type: "START_REC",
                 duration: recordingDuration,
+                stimulusDelay: stimulusDelay,
                 filename: normalizedFilename,
                 destination: targetDirectory,
                 tracker_algorithm: trackerAlgorithm,
@@ -415,24 +439,41 @@
                 <svelte:fragment slot="content">
                     <div class="flex flex-col my-2">
                         <label for="recordingsDir">Recordings Directory:</label>
-                        <input
-                            id="recordingsDir"
-                            type="text"
-                            class="input"
-                            bind:value={$directoryName}
-                            on:input={onDirectoryInput}
-                        />
+                        <div class="flex items-center gap-2">
+                            <input
+                                id="recordingsDir"
+                                type="text"
+                                class="input min-w-0 flex-1"
+                                bind:value={$directoryName}
+                                on:input={onDirectoryInput}
+                            />
+                            <button
+                                type="button"
+                                class="btn btn-square"
+                                title="Choose recordings directory"
+                                aria-label="Choose recordings directory"
+                                on:click={pickRecordingDirectory}
+                            >
+                                <Icon icon="mdi:folder-open" class="w-5 h-5" />
+                            </button>
+                        </div>
+                        {#if directoryPickerError}
+                            <p class="mt-1 text-sm text-error">{directoryPickerError}</p>
+                        {/if}
                     </div>
 
                     <div class="flex flex-col my-2">
                         <label for="recordingName">Recording Name:</label>
-                        <input
-                            id="recordingName"
-                            type="text"
-                            class="input"
-                            bind:value={$recordingName}
-                            on:input={onRecordingNameInput}
-                        />
+                        <div class="flex items-center">
+                            <input
+                                id="recordingName"
+                                type="text"
+                                class="input min-w-0 flex-1 rounded-r-none"
+                                value={$recordingName.replace(/\.mp4$/i, "")}
+                                on:input={onRecordingNameStemInput}
+                            />
+                            <span class="flex-none px-2 text-gray-400">.mp4</span>
+                        </div>
                     </div>
 
                     <div class="flex flex-col my-2">

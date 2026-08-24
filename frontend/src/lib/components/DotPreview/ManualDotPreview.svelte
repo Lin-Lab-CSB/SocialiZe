@@ -6,6 +6,7 @@
     import StimulusShape from "$lib/components/Stimulus/StimulusShape.svelte";
     import {
         advanceLissajousByDistance,
+        advanceEllipseByDistance,
         circularAngleStepRadians,
         elapsedSeconds,
         isCircularStepValid,
@@ -53,6 +54,9 @@
     let initialDotProperties = {};
 
     let divWidth: number = 400;
+    let divHeight: number = 400;
+    $: divWidth = Math.max(1, divWidth);
+    $: divHeight = Math.max(1, divHeight);
 
     function clamp(value: number, min: number, max: number): number {
         return Math.min(max, Math.max(min, value));
@@ -70,7 +74,7 @@
         const radius = safePathRadius();
         const speed = Math.max(0, Number($dotProperties.path.speed) || 0);
         const jumpFactor = Math.max(0, Number($dotProperties.path.jumpFactor) || 0);
-        const radiusPx = radius * divWidth / 2;
+        const radiusPx = radius * Math.min(divWidth, divHeight) / 2;
 
         if (!isCircularStepValid(speed, jumpFactor, radiusPx)) {
             return 0;
@@ -118,29 +122,33 @@
                     yFrequency: $dotProperties.path.yFrequency,
                 },
                 divWidth / 2,
-                divWidth / 2,
+                divHeight / 2,
             );
         }
 
-        const radiusPx = safePathRadius() * divWidth / 2;
-        if (!isCircularStepValid(speed, elapsedTimeSeconds, radiusPx)) {
-            return calculatePointCircle(new_angle);
+        const radius = safePathRadius();
+        const nextPoint = advanceEllipseByDistance(
+            new_angle,
+            speed * elapsedTimeSeconds,
+            direction,
+            radius * divWidth / 2,
+            radius * divHeight / 2,
+            divWidth / 2,
+            divHeight / 2,
+        );
+
+        if (Number.isFinite(nextPoint.angle)) {
+            lastValidAngle = nextPoint.angle;
         }
 
-        new_angle += direction * circularAngleStepRadians(speed, elapsedTimeSeconds, radiusPx);
-
-        if (Number.isFinite(new_angle)) {
-            lastValidAngle = new_angle;
-        }
-
-        return calculatePointCircle(new_angle);
+        return nextPoint;
     }
 
     function calculatePointCircle(new_angle: number): DotPosition {
         const radius = safePathRadius();
         return {
             x: divWidth / 2 + (radius * divWidth / 2) * Math.cos(new_angle),
-            y: divWidth / 2 + (radius * divWidth / 2) * Math.sin(new_angle),
+            y: divHeight / 2 + (radius * divHeight / 2) * Math.sin(new_angle),
             angle: new_angle
         };
     }
@@ -151,7 +159,7 @@
                 b: $dotProperties.path.b,
                 xFrequency: $dotProperties.path.xFrequency,
                 yFrequency: $dotProperties.path.yFrequency,
-            }, divWidth / 2, divWidth / 2);
+            }, divWidth / 2, divHeight / 2);
         }
 
         return calculatePointCircle(angle);
@@ -176,7 +184,7 @@
         if (isResuming) {
             isResuming = false;
             lastUpdateTimeMs = now;
-            animationInterval = setTimeout(moveStimulus, $dotProperties.path.jumpFactor * 1000);
+            animationInterval = setTimeout(moveStimulus, motionIntervalMs());
             return;
         }
 
@@ -209,18 +217,18 @@
 
             // Update the current points
             currentX = newX / divWidth;
-            currentY = newY / divWidth;
+            currentY = newY / divHeight;
 
             // Send a message to sync the dot position
             if (!mirror) {
                 const manualDotSyncData = {
                     shape: $dotProperties.shape,
                     x: newX / divWidth,
-                    y: newY / divWidth,
+                    y: newY / divHeight,
                     angle: $dotProperties.angle,
-                    radius: $dotProperties.radius / divWidth,
+                    radius: $dotProperties.radius / Math.min(divWidth, divHeight),
                     width: $dotProperties.width / divWidth,
-                    height: $dotProperties.height / divWidth,
+                    height: $dotProperties.height / divHeight,
                     opacity: $dotProperties.opacity,
                     colour: $dotProperties.colour,
                     pathRadius: $dotProperties.path.radius,
@@ -244,7 +252,7 @@
             }
         // }
 
-        animationInterval = setTimeout(moveStimulus, $dotProperties.path.jumpFactor * 1000);
+        animationInterval = setTimeout(moveStimulus, motionIntervalMs());
     }
 
     function startAnimation() {
@@ -255,7 +263,12 @@
             clearTimeout(animationInterval);
         }
         lastUpdateTimeMs = performance.now();
-        animationInterval = setTimeout(moveStimulus, $dotProperties.path.jumpFactor * 1000);
+        animationInterval = setTimeout(moveStimulus, motionIntervalMs());
+    }
+
+    function motionIntervalMs(): number {
+        const jumpFactor = Math.max(0.001, Number($dotProperties.path.jumpFactor) || 0.001);
+        return Math.max(1, Math.round(jumpFactor * 1000));
     }
 
     function handleVisibilityChange() {
@@ -363,13 +376,14 @@
 </script>
 
 <div class="p-2 {$$props.class}">
-    <div class="flex w-full h-full items-center justify-center" bind:clientWidth={divWidth}>
-        <svg width={divWidth} height={divWidth}>
+    <div class="flex w-full h-full items-center justify-center" bind:clientWidth={divWidth} bind:clientHeight={divHeight}>
+        <svg width={divWidth} height={divHeight}>
             <!-- Arena -->
-            <circle
+            <ellipse
                 cx={divWidth / 2}
-                cy={divWidth / 2}
-                r={divWidth / 2 - divWidth / 50}
+                cy={divHeight / 2}
+                rx={divWidth / 2 - divWidth / 50}
+                ry={divHeight / 2 - divHeight / 50}
                 fill="white"
                 stroke="white"
                 stroke-width="2"

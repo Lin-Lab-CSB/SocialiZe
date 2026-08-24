@@ -8,6 +8,7 @@
     let duration: Writable<number> = writable(0);
     export let filename: string | null = "";
     let remainingTime: Writable<number> = writable(0);    
+    let isStimulusVisible: Writable<boolean> = writable(false);
 
     /**
      * Closes the current window and sends the position data to the opener
@@ -38,11 +39,14 @@
                 // Set the recording duration
                 const duration = event.data.duration;
                 $duration = duration;
+                const stimulusDelay = Math.max(0, Number(event.data.stimulusDelay) || 0);
 
                 // Set the recording filename
                 // const recFilename = event.data.filename;
                 // console.log(recFilename);
-                // filename = recFilename;
+                window.setTimeout(() => {
+                    $isStimulusVisible = true;
+                }, stimulusDelay * 1000);
             }
         });
     });
@@ -62,16 +66,17 @@
     <!-- Video -->
     <div class="border rounded-full w-screen h-screen z-10 border-red-500">
         <div class="w-full h-full relative -z-10">
-            <video
-                class="w-full h-full -z-10 object-cover rounded-full"
-                autoplay
-                muted
-                loop
-                width="100%"
-                src={`${API_BASE_URL}/uploads/${filename ? encodeURIComponent(filename) : ""}`}
-            >
-
-            </video>
+            {#if $isStimulusVisible}
+                <video
+                    class="w-full h-full -z-10 object-cover rounded-full"
+                    autoplay
+                    muted
+                    loop
+                    width="100%"
+                    src={`${API_BASE_URL}/uploads/${filename ? encodeURIComponent(filename) : ""}`}
+                >
+                </video>
+            {/if}
         </div>
     </div>
 

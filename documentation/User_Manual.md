@@ -55,17 +55,19 @@ If no source is listed, confirm that the camera is connected, that no other appl
 
 ### 3.2 Calibrate physical units
 
-Calibration is required before recording a dot stimulus. It relates the physical dimensions of the experimental display or arena to pixels in the browser view.
+Calibration is required before recording a dot stimulus. It tells the application how many millimeters each browser pixel represents, so dot sizes and movement settings entered in millimeters are displayed at the intended physical scale.
+
+The browser cannot measure the physical size of a projector image, monitor, or arena by itself. You must measure a displayed reference with a ruler or other physical measuring tool. The application then calculates the scale from your measurement.
 
 1. Expand **Unit Conversion**.
-2. Measure a known distance in the displayed image or calibration target.
-3. Enter that distance in **Milimeters** and its corresponding screen distance in **Pixels**.
-4. Check the calculated **mm per px** value.
-5. Optionally enter a monitor, output, or calibration-target description.
-6. Use **Open 100px Ruler Popout** when a separate ruler window is useful.
-7. Click **Record Physical Calibration**.
+2. Click **Open 100px Ruler Popout**. If the ruler opens in a separate window, move that window to the display used for the experiment.
+3. Measure the physical length of the displayed ruler. Measure from one end of the ruler line to the other; do not measure the browser window or the computer screen bezel.
+4. Enter your measurement in **Known length** in millimeters. The default **Reference length** is `100 px`, matching the ruler, so normally you should leave it unchanged.
+5. Check the calculated **Scale (mm/px)** value. For example, if the 100 px ruler measures 16 mm, the scale is `0.16 mm/px`.
+6. Optionally enter a monitor, output, or calibration-target description so the setup can be identified later.
+7. Click **Confirm Display Calibration**. This records that you checked the physical scale; it does not perform an automatic physical measurement.
 
-The application records the browser viewport and device-pixel-ratio with the calibration. If the browser window or display changes after calibration, calibrate again before recording.
+After calibration, keep the browser window and experiment display in the same arrangement. Repeat the measurement and click **Confirm Display Calibration** again if you change the display, browser window size, browser zoom, or device-pixel-ratio. Changing the known length or reference length also requires a new confirmation. Do not start dot recording until the calibration confirmation is current.
 
 ## 4. Configure a dot stimulus
 
@@ -145,6 +147,8 @@ The parameter fields below the algorithm and preset can be adjusted when custom 
 
 The backend records the camera video and tracking data for the session. A tracking CSV is generated when tracking is enabled, including frame/time information, coordinates, detected area, algorithm, and parameter-set metadata. Position data from stimulus popouts may also be written as JSON.
 
+Each recording also writes a summary metadata JSON file in the same recording directory as the video. The summary includes recording timing, tracker settings, camera info, stimulus config, and generated artifact filenames.
+
 ## 7. Offline tracking
 
 Offline tracking analyzes a video without a live camera or stimulus presentation.
@@ -155,8 +159,6 @@ Offline tracking analyzes a video without a live camera or stimulus presentation
 4. Select a preset and adjust the displayed parameters if necessary.
 5. Click **Run Offline Tracking**.
 6. Wait for the status message reporting completion and the output filename.
-
-The uploaded video is stored by the backend in `backend/uploads/`. The tracking result is written to `backend/trajectories/` and is available through the returned trajectory path. If tracking fails, check the backend terminal for the error and confirm that the video can be decoded by OpenCV.
 
 ## 8. User-defined trajectory files
 
@@ -174,10 +176,10 @@ Depending on the workflow, socialiZe can produce or expose:
 
 - Recorded camera video, normally an `.mp4` file.
 - Tracking trajectories as `.csv` files.
-- Stimulus or position metadata as `.json` files.
-- Uploaded source videos under `backend/uploads/`.
-- Uploaded and generated trajectories under `backend/trajectories/`.
-- Backend recording files under `backend/recordings/` when that destination is used.
+- Recording summary metadata as `.json` files (`*_summary.json`) in the recording directory.
+- Stimulus or position metadata as `.json` files when popout position logging is used.
+- Uploaded source videos under `uploads/`.
+- Uploaded and generated trajectories under `trajectories/`.
 
 Tracking CSV exports contain a header even when no fish was detected. An empty tracking result therefore indicates that the run completed without accepted detections, rather than that the export was omitted.
 
@@ -220,10 +222,3 @@ Before each run:
 - Tracking algorithm, preset, and enabled state are recorded in the experiment notes.
 - The stimulus popout is open and visible if required.
 - The output directory has enough free space.
-
-After each run:
-
-- Confirm that the recording stopped normally.
-- Confirm that the video and trajectory CSV exist.
-- Record the algorithm and preset used.
-- Inspect a short section of the video and trajectory before starting the next experimental batch.

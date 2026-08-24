@@ -747,8 +747,7 @@ def setup_video_recording(destination, message):
         message.get("recording_name", message.get("filename", f"RENAME_recording_{trial_number + 1}.mp4"))
     ).strip()
     video_file_name = os.path.basename(requested_name) if requested_name else f"RENAME_recording_{trial_number + 1}.mp4"
-    if not video_file_name.endswith(".mp4"):
-        video_file_name += ".mp4"
+    video_file_name = f"{os.path.splitext(video_file_name)[0]}.mp4"
 
                                                                        
     base_name, ext = os.path.splitext(video_file_name)

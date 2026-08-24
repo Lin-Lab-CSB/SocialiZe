@@ -12,6 +12,8 @@
 
     let effectivePathRadiusMin = PATH_RADIUS_MIN;
     let isCircularConfigurationValid = true;
+    let pathRadiusInput = String($dotProperties.path.radius);
+    let isEditingPathRadius = false;
 
     function roundUpToStep(value: number, step: number): number {
         return Math.ceil(value / step) * step;
@@ -29,15 +31,16 @@
         return Math.min(PATH_RADIUS_MAX, Math.max(effectivePathRadiusMin, value));
     }
 
-    let lastValidPathRadius = clampPathRadius(Number($dotProperties.path.radius) || 0.55);
-    let pathRadiusInput = String(lastValidPathRadius);
-
     let speedMm: number = 0;
     let speedPx: number = $dotProperties.path.speed
+    let lissajousAMm: number = 0;
+    let lissajousBMm: number = 0;
 
     let mmPerPx: number = 0;
     $: if ($unitProperties.mmPerPx !== mmPerPx) {
         speedMm = pxToMm($dotProperties.path.speed, $unitProperties.mmPerPx);
+        lissajousAMm = pxToMm($dotProperties.path.a, $unitProperties.mmPerPx);
+        lissajousBMm = pxToMm($dotProperties.path.b, $unitProperties.mmPerPx);
         mmPerPx = $unitProperties.mmPerPx;
     }
 
@@ -47,10 +50,19 @@
 
     }
 
+    function updateLissajousOnMmChange(): void {
+        $dotProperties.path.a = mmToPx(lissajousAMm, $unitProperties.mmPerPx);
+        $dotProperties.path.b = mmToPx(lissajousBMm, $unitProperties.mmPerPx);
+    }
+
     $: effectivePathRadiusMin = computeEffectivePathRadiusMin(
         Number($dotProperties.path.speed) || 0,
         Number($dotProperties.path.jumpFactor) || 0,
     );
+
+    $: if (!isEditingPathRadius) {
+        pathRadiusInput = String($dotProperties.path.radius);
+    }
 
     $: isCircularConfigurationValid = $dotProperties.path.type !== "circular" || isCircularStepValid(
         Number($dotProperties.path.speed) || 0,
@@ -58,46 +70,32 @@
         (Number($dotProperties.path.radius) || 0) * PREVIEW_WIDTH_PX / 2,
     );
 
-    $: {
-        const storeRadius = Number($dotProperties.path.radius);
-        if (Number.isFinite(storeRadius)) {
-            const clamped = clampPathRadius(storeRadius);
-            if (clamped !== storeRadius) {
-                $dotProperties.path.radius = clamped;
-            }
-            if (clamped !== lastValidPathRadius) {
-                lastValidPathRadius = clamped;
-                pathRadiusInput = String(clamped);
-            }
-        }
-    }
-
-    function applyPathRadius(value: number): void {
-        const clamped = clampPathRadius(value);
-        lastValidPathRadius = clamped;
-        pathRadiusInput = String(clamped);
-        $dotProperties.path.radius = clamped;
+    function normalizePathRadius(): void {
+        const radius = Number(pathRadiusInput);
+        $dotProperties.path.radius = Number.isFinite(radius)
+            ? clampPathRadius(radius)
+            : $dotProperties.path.radius;
+        pathRadiusInput = String($dotProperties.path.radius);
+        isEditingPathRadius = false;
     }
 
     function onPathRadiusInput(event: Event): void {
-        const input = event.currentTarget as HTMLInputElement;
-        pathRadiusInput = input.value;
+        isEditingPathRadius = true;
+        pathRadiusInput = (event.currentTarget as HTMLInputElement).value;
+    }
 
-        const parsed = Number(pathRadiusInput);
-        if (Number.isFinite(parsed)) {
-            applyPathRadius(parsed);
+    function onPathRadiusKeydown(event: KeyboardEvent): void {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            normalizePathRadius();
         }
     }
 
     function onPathRadiusBlur(): void {
-        const parsed = Number(pathRadiusInput);
-        if (Number.isFinite(parsed)) {
-            applyPathRadius(parsed);
-            return;
+        if (isEditingPathRadius) {
+            pathRadiusInput = String($dotProperties.path.radius);
+            isEditingPathRadius = false;
         }
-
-        // Restore the last valid value so bad input cannot break path rendering.
-        applyPathRadius(lastValidPathRadius);
     }
 
     function setJumpFactorToFrameInterval(): void {
@@ -142,24 +140,31 @@
                         class="input"
                         value={pathRadiusInput}
                         on:input={onPathRadiusInput}
+                        on:keydown={onPathRadiusKeydown}
                         on:blur={onPathRadiusBlur}
                     />
                 </div>
             {:else if $dotProperties.path.type === "lissajous"}
                 <div class="flex flex-col my-2">
-                    <label for="lissajousA">A Amplitude (px):</label>
-                    <input id="lissajousA" type="number" min="0" step="1" class="input" bind:value={$dotProperties.path.a} />
+                    <label for="lissajousA">A Amplitude:</label>
+                    <div class="relative">
+                        <input id="lissajousA" type="number" min="0" step="0.01" class="input pr-10 w-full" on:change={updateLissajousOnMmChange} bind:value={lissajousAMm} />
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">mm</span>
+                    </div>
                 </div>
                 <div class="flex flex-col my-2">
-                    <label for="lissajousB">B Amplitude (px):</label>
-                    <input id="lissajousB" type="number" min="0" step="1" class="input" bind:value={$dotProperties.path.b} />
+                    <label for="lissajousB">B Amplitude:</label>
+                    <div class="relative">
+                        <input id="lissajousB" type="number" min="0" step="0.01" class="input pr-10 w-full" on:change={updateLissajousOnMmChange} bind:value={lissajousBMm} />
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">mm</span>
+                    </div>
                 </div>
                 <div class="flex flex-col my-2">
-                    <label for="lissajousXFrequency">X Frequency:</label>
+                    <label for="lissajousXFrequency">X Frequency (cycles):</label>
                     <input id="lissajousXFrequency" type="number" min="0" step="1" class="input" bind:value={$dotProperties.path.xFrequency} />
                 </div>
                 <div class="flex flex-col my-2">
-                    <label for="lissajousYFrequency">Y Frequency:</label>
+                    <label for="lissajousYFrequency">Y Frequency (cycles):</label>
                     <input id="lissajousYFrequency" type="number" min="0" step="1" class="input" bind:value={$dotProperties.path.yFrequency} />
                 </div>
             {/if}
@@ -185,7 +190,7 @@
         {/if}
         <div class="flex flex-col my-2">
             <label for="movementSpeed">Jump Factor (seconds):</label>
-            <input id="movementSpeed" type="number" min="0" max="1" step="0.001" class="input" bind:value={$dotProperties.path.jumpFactor} />
+            <input id="movementSpeed" type="number" min="0.001" max="1" step="0.001" class="input" bind:value={$dotProperties.path.jumpFactor} />
             <button
                 type="button"
                 class="btn btn-sm variant-outline mt-2"

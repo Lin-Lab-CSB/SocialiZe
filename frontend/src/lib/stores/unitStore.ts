@@ -1,8 +1,8 @@
 import { writable } from "svelte/store";
 
 export const unitProperties = writable({
-    mm: 0.16,
-    px: 1,
+    mm: 16,
+    px: 100,
     mmPerPx: 0.16,
     calibrationId: "",
     calibratedAt: "",

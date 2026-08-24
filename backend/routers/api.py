@@ -254,7 +254,11 @@ async def set_camera(source: CamSource):
     except Exception as e:
         print(f"Error setting camera source: {e}")
         if device == 0 and isinstance(e, KeyError):
-            msg = "Could not start PySpin camera: no PySpin camera found at index 0"
+            msg = (
+                "Could not start PySpin camera: no compatible camera was detected. "
+                "Check that the camera is connected and powered on, the Spinnaker SDK "
+                "is installed, and no other application is using the camera."
+            )
         else:
             msg = f"Could not start camera source: {e}"
         return JSONResponse(status_code=400, content={"message": msg})
@@ -270,6 +274,32 @@ async def get_camera_sources():
     srcs = get_cv_cam_sources()
     print(srcs)
     return {"response": srcs}
+
+
+@router.get(
+        "/recording/pick-directory",
+        name="Pick Recording Directory",
+        response_description="Open a native folder picker and return the selected directory.",
+)
+async def pick_recording_directory():
+    def choose_directory() -> str:
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+
+            root = tk.Tk()
+            root.withdraw()
+            root.attributes("-topmost", True)
+            selected = filedialog.askdirectory(title="Choose recordings directory")
+            root.destroy()
+            return selected
+        except Exception as error:
+            raise RuntimeError(f"Unable to open the folder picker: {error}") from error
+
+    try:
+        return {"path": await _run_blocking(choose_directory)}
+    except Exception as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
 
 
 @router.post(
