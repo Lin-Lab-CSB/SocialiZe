@@ -1,16 +1,16 @@
 <script lang="ts">
-    import { recordingStatus } from "$lib/stores/statusStore";
+    import { recordingCommand, recordingStatus } from "$lib/stores/statusStore";
     
 
     // Button handlers
     const record = () => {
         console.log("Record");
 
-        // Change recording status
+        // Let RecordingSetup prepare the recording metadata before starting it.
         if ($recordingStatus === "recording") {
-            $recordingStatus = "stopped";
+            $recordingCommand = "stop";
         } else {
-            $recordingStatus = "recording";
+            $recordingCommand = "start";
         }
     }
 
