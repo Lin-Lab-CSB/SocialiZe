@@ -1,6 +1,5 @@
 import { dotProperties } from "$lib/stores/dotTestStore";
 import { API_BASE_URL } from "$lib/utils/api";
-import Papa from "papaparse";
 import type { Writable } from "svelte/store";
 
 

@@ -147,3 +147,7 @@ SDKs/
 scripts/
 
 ignore/**
+
+# Local presentation and manuscript drafts
+SocialiZe_Engineering_Presentation.md
+Socialize_manuscript_20260818_QL.md

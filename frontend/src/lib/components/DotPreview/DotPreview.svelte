@@ -13,11 +13,14 @@
         x: number;
         y: number;
         frame: number;
+        time?: number;
         coords?: number;
         X?: number;
         Y?: number;
         Frame?: number;
         Coords?: number;
+        time_s?: number;
+        timestamp?: number;
     };
 
     type TrailPoint = {
@@ -56,6 +59,55 @@
     let trajectoryCursor = 0;
     let trajectoryDistances: number[] = [];
     let trajectoryLength = 0;
+    let hasInferredTrajectoryMotion = false;
+
+    const DEFAULT_RECORDING_FPS = 25;
+
+    function median(values: number[]): number | undefined {
+        if (values.length === 0) {
+            return undefined;
+        }
+
+        const sorted = [...values].sort((a, b) => a - b);
+        const middle = Math.floor(sorted.length / 2);
+        return sorted.length % 2 === 0
+            ? (sorted[middle - 1] + sorted[middle]) / 2
+            : sorted[middle];
+    }
+
+    function inferTrajectoryMotion(): void {
+        if (hasInferredTrajectoryMotion || data.length < 2) {
+            return;
+        }
+
+        const timeDeltas = rawdata.slice(1)
+            .map((point, index) => (point.time ?? NaN) - (rawdata[index].time ?? NaN))
+            .filter((delta) => Number.isFinite(delta) && delta > 0);
+        const frameDeltas = data.slice(1)
+            .map((point, index) => point.frame - data[index].frame)
+            .filter((delta) => Number.isFinite(delta) && delta > 0);
+        const hasRecordedTimes = timeDeltas.length > 0;
+        const elapsedSeconds = hasRecordedTimes
+            ? (rawdata[rawdata.length - 1].time ?? 0) - (rawdata[0].time ?? 0)
+            : (data[data.length - 1].frame - data[0].frame) / DEFAULT_RECORDING_FPS;
+        const sampleInterval = hasRecordedTimes
+            ? (median(timeDeltas) ?? 0)
+            : (median(frameDeltas) ?? 1) / DEFAULT_RECORDING_FPS;
+
+        if (!Number.isFinite(elapsedSeconds) || elapsedSeconds <= 0 || sampleInterval <= 0) {
+            return;
+        }
+
+        const speed = trajectoryLength / elapsedSeconds;
+        if (Number.isFinite(speed) && speed >= 0) {
+            dotProperties.update((properties) => {
+                properties.path.speed = speed;
+                properties.path.jumpFactor = sampleInterval;
+                return properties;
+            });
+            hasInferredTrajectoryMotion = true;
+        }
+    }
 
     $: {
         const nextIntervalMs = Math.max(1, Math.round(1000 * Math.max(0.01, Number($dotProperties.path.jumpFactor) || 0.01)));
@@ -217,6 +269,9 @@
                             x: Number.isFinite(x) ? x : 0,
                             y: Number.isFinite(y) ? y : 0,
                             frame: Number.isFinite(frame) ? frame : idx,
+                            time: Number.isFinite(Number(d.time_s ?? d.time ?? d.timestamp))
+                                ? Number(d.time_s ?? d.time ?? d.timestamp)
+                                : undefined,
                         };
                     });
 
@@ -230,6 +285,7 @@
                     data = data.filter((d) => d.x !== 0 && d.y !== 0);
                     flipData();
                     buildTrajectoryDistances();
+                    inferTrajectoryMotion();
 
                     if (data.length > 0) {
                         trajectoryCursor = 0;
@@ -340,7 +396,7 @@
 
     /**
      * Animates the dot based on the current index and data.
-    * The selected speed determines how far along the uploaded path to move per tick.
+    * The selected speed determines how far along the rendered path to move per tick.
      * 
      * @returns void
      */
@@ -365,7 +421,7 @@
         updateTrail(currentFlippedData, dotElementFlipped, false);
         updateTrail(currentData, dotElement, true);
         if (trajectoryLength > 0) {
-            trajectoryCursor = (trajectoryCursor + selectedSpeed * previewScale * jumpFactor) % trajectoryLength;
+            trajectoryCursor = (trajectoryCursor + selectedSpeed * jumpFactor) % trajectoryLength;
         }
         currentIndex = currentPoint.index;
     }
@@ -394,6 +450,7 @@
                 // Reset the data
                 rawdata = [];
                 data = [];
+                hasInferredTrajectoryMotion = false;
                 trail = [];
                 pathData = "";
                 currentIndex = 0;

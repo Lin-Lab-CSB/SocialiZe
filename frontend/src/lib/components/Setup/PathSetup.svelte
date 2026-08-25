@@ -37,8 +37,9 @@
     let lissajousBMm: number = 0;
 
     let mmPerPx: number = 0;
-    $: if ($unitProperties.mmPerPx !== mmPerPx) {
+    $: if ($unitProperties.mmPerPx !== mmPerPx || $dotProperties.path.speed !== speedPx) {
         speedMm = pxToMm($dotProperties.path.speed, $unitProperties.mmPerPx);
+        speedPx = $dotProperties.path.speed;
         lissajousAMm = pxToMm($dotProperties.path.a, $unitProperties.mmPerPx);
         lissajousBMm = pxToMm($dotProperties.path.b, $unitProperties.mmPerPx);
         mmPerPx = $unitProperties.mmPerPx;

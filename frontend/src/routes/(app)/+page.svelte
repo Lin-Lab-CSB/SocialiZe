@@ -46,6 +46,35 @@
         }, "*");
     }
 
+    function sendDotPopoutUpdate(): void {
+        if (!$popoutWindow || $popoutWindow.closed) return;
+
+        $popoutWindow.postMessage({
+            type: "POPOUT_UPDATE",
+            arenaWidth: $arenaWidth,
+            arenaHeight: $arenaHeight,
+            arenaColour: $arenaColour,
+            properties: $dotProperties,
+        }, "*");
+    }
+
+    let popoutSettingsSignature = "";
+    $: popoutSettingsSignature = JSON.stringify({
+        arenaWidth: $arenaWidth,
+        arenaHeight: $arenaHeight,
+        arenaColour: $arenaColour,
+        shape: $dotProperties.shape,
+        radius: $dotProperties.radius,
+        width: $dotProperties.width,
+        height: $dotProperties.height,
+        colour: $dotProperties.colour,
+        opacity: $dotProperties.opacity,
+        path: $dotProperties.path,
+    });
+    $: if (popoutSettingsSignature && $popoutWindow && !$popoutWindow.closed) {
+        sendDotPopoutUpdate();
+    }
+
     function openDotPopout() {
         if ($popoutWindow && !$popoutWindow.closed) return;
 

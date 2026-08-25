@@ -215,6 +215,8 @@
                 $isStimulusVisible = true;
             } else if (event.data.type === "POPOUT_INIT") {
                 handlePopoutInitMessage(event);
+            } else if (event.data.type === "POPOUT_UPDATE") {
+                handlePopoutInitMessage(event);
             } else if (event.data.type === "INIT2") {
                 // Set the preview type to "dot"
                 $previewType = "dot";
@@ -320,17 +322,12 @@
             <!-- <DotPreview /> -->
         {:else if $previewType === "dot"}
             {#if $isStimulusVisible}
-                <ManualDotPreview presentationOwner={true} class="w-full h-full" />
-            {/if}
-            <div class="hidden">
                 <Mirror
-                    bind:positionData={positionData}
                     key="manualDotSyncData"
                     visible={$isStimulusVisible}
-                    percentage={percentage}
                     logPositionData={logPositionData}
                 />
-            </div>
+            {/if}
         {:else if $previewType === "none"}
             <div class="w-full h-full bg-gray-900"></div>
         {/if}
