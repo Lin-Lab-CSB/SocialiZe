@@ -62,23 +62,18 @@
 
 <svelte:window on:keydown={onKeydown} />
 
-<div class="flex items-center justify-center {$$props.class}">
-    <!-- Video -->
-    <div class="border rounded-full w-screen h-screen z-10 border-red-500">
-        <div class="w-full h-full relative -z-10">
-            {#if $isStimulusVisible}
-                <video
-                    class="w-full h-full -z-10 object-cover rounded-full"
-                    autoplay
-                    muted
-                    loop
-                    width="100%"
-                    src={`${API_BASE_URL}/uploads/${filename ? encodeURIComponent(filename) : ""}`}
-                >
-                </video>
-            {/if}
-        </div>
-    </div>
+<div class="flex h-screen w-screen items-center justify-center {$$props.class}">
+    {#if $isStimulusVisible}
+        <video
+            class="block max-h-full max-w-full object-contain"
+            autoplay
+            controls
+            muted
+            loop
+            src={`${API_BASE_URL}/uploads/${filename ? encodeURIComponent(filename) : ""}`}
+        >
+        </video>
+    {/if}
 
     <!-- Top Right Text -->
     <div class="fixed top-0 right-0 m-1 z-50 flex">
