@@ -28,21 +28,40 @@ Open [http://localhost:5173](http://localhost:5173) in a browser. Keep both term
 
 ## 2. Main workspace
 
-The main page is divided into setup controls and live views. The principal controls are:
+The main page contains the setup controls on the left and the live stimulus and camera views on the right. For a live experiment, complete the setup sequentially:
 
-- **Live Tracking**: Use a connected camera and process frames as they arrive.
-- **Offline Tracking**: Upload a previously recorded video and process it without a live camera.
-- **Camera Source**: Select the video source used by live tracking.
-- **Stimulus Type**: Choose **Dot for shoaling** or **Video for preference**.
-- **Unit Conversion**: Define the relationship between physical distance and pixels.
-- **Preview** and **Camera**: Show or hide the stimulus preview and camera feed.
-- **Popout**: Open the stimulus in a separate browser window, typically on the display visible to the fish.
+1. Select **Live Tracking**.
+2. Open **Unit Conversion** and calibrate the experiment display if you are using a dot stimulus. Follow the calibration steps in [Calibrate physical units](#32-calibrate-physical-units).
+3. In **Camera Source**, select the camera and open **Camera** to confirm that the live image is visible.
+4. In **Stimulus Type**, choose **Dot for shoaling** or **Video for preference**.
+5. Configure the selected stimulus. For a dot, complete **Dot Configuration** and **Path Configuration**. For a video, complete **Video Upload**.
+6. Open **Preview** and check the stimulus. If the stimulus must appear on another display, open **Popout** and move that window to the experiment display.
+7. Complete **Recording Configuration**, including the destination, file name, duration, delay, and tracking settings.
+8. Start the experiment with **Start Recording**. Stop it with **Stop Recording**, or let the configured duration stop it automatically.
+
+For an experiment without a live camera, select **Offline Tracking** instead. Upload the recorded video, choose the tracking algorithm and preset, adjust the parameters if needed, and select **Run Offline Tracking**. The live camera, stimulus, preview, and popout controls are not part of this workflow.
 
 Browser popout windows may be blocked by the browser. Allow popups for `localhost` if a stimulus window does not open.
 
 ## 3. Live tracking setup
 
-### 3.1 Select a camera
+### 3.1 Calibrate physical units
+
+Unit conversion tells the application how many millimeters each browser pixel represents. It is used to display dot sizes and movement settings entered in millimeters at the intended physical scale.
+
+The browser cannot measure the physical size of a projector image or monitor by itself. Use a ruler or other physical measuring tool to measure the reference displayed on the experiment screen. The application then calculates the scale from your measurement.
+
+1. Expand **Unit Conversion**.
+2. Click **Open 100px Ruler Popout**. Move the ruler window to the display used for the experiment if necessary.
+3. Measure the 100-pixel reference on that display from one end of the grid to the other. Measure the displayed reference itself, not the browser window or screen bezel.
+4. Enter the measured physical distance in **Known length** in millimeters. The default **Reference length** is `100 px`, matching the popout, so normally leave it unchanged.
+5. Check the calculated **Scale (mm/px)** value. For example, if the 100-pixel reference measures 16 mm, the scale is `0.16 mm/px`.
+6. Optionally enter a monitor, output, or calibration-target description.
+7. Click **Confirm Display Calibration** after checking the measurement. The confirmation records that the current display setup was checked; it does not measure the display automatically.
+
+Keep the browser window, browser zoom, device-pixel-ratio, and experiment display unchanged after confirming calibration. Recheck the reference and click **Confirm Display Calibration** again if any of them changes. Changing **Known length** or **Reference length** also clears the previous confirmation, so confirm calibration again after editing either value. Use a current confirmation before running a dot experiment.
+
+### 3.2 Select a camera
 
 1. Select **Live Tracking**.
 2. In **Camera Source**, choose one of the available sources:
@@ -53,21 +72,16 @@ Browser popout windows may be blocked by the browser. Allow popups for `localhos
 
 If no source is listed, confirm that the camera is connected, that no other application is using it, and that the backend terminal is running. PySpin cameras additionally require the Spinnaker SDK and matching Python wheel described in the [Installation Guide](Installation.md).
 
-### 3.2 Calibrate physical units
+### 3.3 Camera compatibility
 
-Calibration is required before recording a dot stimulus. It tells the application how many millimeters each browser pixel represents, so dot sizes and movement settings entered in millimeters are displayed at the intended physical scale.
+The camera selection works with two types of camera:
 
-The browser cannot measure the physical size of a projector image, monitor, or arena by itself. You must measure a displayed reference with a ruler or other physical measuring tool. The application then calculates the scale from your measurement.
+- **Webcams and other OpenCV cameras**: Use **Webcam (Current Device)** for the computer's default camera, or **OpenCV Camera N** for another camera detected by the computer. This includes many USB cameras, provided the camera has a compatible operating-system driver. The application requests 25 FPS and 1920 x 1200, but the camera may provide a different resolution or frame rate.
+- **FLIR/Teledyne cameras**: Use **PySpin Camera** with a camera supported by the Spinnaker SDK. Install the SDK and the matching Python package as described in the [Installation Guide](Installation.md). The camera must be connected, powered on, and available to socialiZe; another application must not be using it.
 
-1. Expand **Unit Conversion**.
-2. Click **Open 100px Ruler Popout**. If the ruler opens in a separate window, move that window to the display used for the experiment.
-3. Measure the physical length of the displayed ruler. Measure from one end of the ruler line to the other; do not measure the browser window or the computer screen bezel.
-4. Enter your measurement in **Known length** in millimeters. The default **Reference length** is `100 px`, matching the ruler, so normally you should leave it unchanged.
-5. Check the calculated **Scale (mm/px)** value. For example, if the 100 px ruler measures 16 mm, the scale is `0.16 mm/px`.
-6. Optionally enter a monitor, output, or calibration-target description so the setup can be identified later.
-7. Click **Confirm Display Calibration**. This records that you checked the physical scale; it does not perform an automatic physical measurement.
+Test the camera in the **Camera** view before recording and check the recorded video afterward. Some cameras may need driver, resolution, frame-rate, or image-format adjustments before they work correctly.
 
-After calibration, keep the browser window and experiment display in the same arrangement. Repeat the measurement and click **Confirm Display Calibration** again if you change the display, browser window size, browser zoom, or device-pixel-ratio. Changing the known length or reference length also requires a new confirmation. Do not start dot recording until the calibration confirmation is current.
+The current user interface supports one live camera at a time. It does not provide controls for selecting video files, IP/RTSP streams, or multiple cameras as live camera sources.
 
 ## 4. Configure a dot stimulus
 
@@ -94,6 +108,16 @@ Expand **Path Configuration** and choose a movement path:
 The jump factor is the time between stimulus positions. Click **Use 1/FPS** to set it to one frame interval at the configured recording rate, currently 25 FPS by default. For circular motion, the interface warns when the requested speed and jump factor would move the stimulus farther than the configured path allows; reduce speed or jump factor, or increase the path radius.
 
 Open **Preview** to check the stimulus before recording. Use **Popout** when the stimulus must be displayed in a separate window.
+
+### User-defined trajectory files
+
+User-defined dot paths use CSV files. The upload must contain:
+
+- A header named `x`.
+- A header named `y`.
+- At least one additional non-empty column, such as `frame`, `time`, or `timestamp`.
+
+The upload validator counts the header as a line and rejects empty files or files without the required columns. Keep coordinates in a consistent coordinate system and verify the path in **Preview** before recording.
 
 ## 5. Use a video stimulus
 
@@ -160,17 +184,7 @@ Offline tracking analyzes a video without a live camera or stimulus presentation
 5. Click **Run Offline Tracking**.
 6. Wait for the status message reporting completion and the output filename.
 
-## 8. User-defined trajectory files
-
-User-defined dot paths use CSV files. The upload must contain:
-
-- A header named `x`.
-- A header named `y`.
-- At least one additional non-empty column, such as `frame`, `time`, or `timestamp`.
-
-The upload validator counts the header as a line and rejects empty files or files without the required columns. Keep coordinates in a consistent coordinate system and verify the path in **Preview** before recording.
-
-## 9. Output files
+## 8. Output files
 
 Depending on the workflow, socialiZe can produce or expose:
 
@@ -183,7 +197,7 @@ Depending on the workflow, socialiZe can produce or expose:
 
 Tracking CSV exports contain a header even when no fish was detected. An empty tracking result therefore indicates that the run completed without accepted detections, rather than that the export was omitted.
 
-## 10. Troubleshooting
+## 9. Troubleshooting
 
 ### The page does not load
 
@@ -209,7 +223,7 @@ Start with `set2_balanced`. Use `set1_sensitive` when detections are being misse
 
 For videos, use a supported video extension and a file that OpenCV can decode. For trajectories, include `x`, `y`, and a third column in the header. The backend must be running during uploads.
 
-## 11. Recommended experimental checklist
+## 10. Recommended experimental checklist
 
 Before each run:
 
