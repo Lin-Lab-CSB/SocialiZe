@@ -39,7 +39,7 @@ The main page contains the setup controls on the left and the live stimulus and 
 7. Complete **Recording Configuration**, including the destination, file name, duration, delay, and tracking settings.
 8. Start the experiment with **Start Recording**. Stop it with **Stop Recording**, or let the configured duration stop it automatically.
 
-For an experiment without a live camera, select **Offline Tracking** instead. Upload the recorded video, choose the tracking algorithm and preset, adjust the parameters if needed, and select **Run Offline Tracking**. The live camera, stimulus, preview, and popout controls are not part of this workflow.
+For an experiment without a live camera, select **Offline Tracking** instead. Upload the recorded video, choose the tracking algorithm and preset, adjust the parameters if needed, select **Run Offline Tracking**, and then download the generated CSV. The live camera, stimulus, preview, and popout controls are not part of this workflow.
 
 Browser popout windows may be blocked by the browser. Allow popups for `localhost` if a stimulus window does not open.
 
@@ -183,13 +183,18 @@ Offline tracking analyzes a video without a live camera or stimulus presentation
 4. Select a preset and adjust the displayed parameters if necessary.
 5. Click **Run Offline Tracking**.
 6. Wait for the status message reporting completion and the output filename.
+7. Click **Download Tracking CSV**. The download button becomes available after tracking finishes successfully.
+
+The CSV is created in the application's `trajectories/` folder first and is not downloaded to your computer automatically. Download it before leaving the page or starting another offline-tracking run. The downloaded filename identifies the input video, tracking algorithm, and preset.
 
 ## 8. Output files
 
 Depending on the workflow, socialiZe can produce or expose:
 
 - Recorded camera video, normally an `.mp4` file.
+- Frame timing data as `frame_log_YYYYMMDD_HHMMSS.csv` files.
 - Tracking trajectories as `.csv` files.
+- Synchronized stimulus and fish-position data as `*_stimulus_tracking.csv` when stimulus-position data were collected during recording.
 - Recording summary metadata as `.json` files (`*_summary.json`) in the recording directory.
 - Stimulus or position metadata as `.json` files when popout position logging is used.
 - Uploaded source videos under `uploads/`.
