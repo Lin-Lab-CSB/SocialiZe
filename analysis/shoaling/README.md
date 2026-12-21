@@ -19,19 +19,25 @@ Data/<stimulus>/<age>/<fish_id>.csv
         │  Code/analysis.py  (uses Code/analysis_utils.py)
         ▼
 results.csv ──► Shoaling Index, Shoaling Percentage, Regression Analysis notebooks
+        │  Code/compute_statistics.py
+        ▼
+Statistics/*.csv
+
 Data/...    ──► Example Attraction & Trajectory notebook (also reads results.csv)
 ```
 
 1. **`python3 Code/analysis.py`** computes, for every fish, a sliding-window
    attraction index and writes `results.csv`.
-2. Open the figure notebooks (any order, after step 1; `Supplementary Figure 2` needs only `Data/`). Each saves PDFs to `Figures/`.
+2. **`python3 Code/compute_statistics.py`** reads `results.csv` and writes the
+   statistics (descriptive statistics, pairwise tests, regression) to `Statistics/`.
+   See [Statistics](#statistics).
+3. Open the figure notebooks (any order, after step 1; `Supplementary Figure 2` needs only `Data/`). Each saves PDFs to `Figures/`.
 
 ### Input data
 
 `Data/<dot|stick>/<3weeks|4weeks|5weeks>/<fish_id>.csv`, columns:
 `time, fish_x, fish_y, stimuli_x, stimuli_y` (positions in cm, sampled at 20 Hz).
-Trajectories are already centered and scaled so the farthest point from the
-median center lies on the arena boundary (radius 3.5 cm).
+Trajectories are already centered and scaled so the farthest point lies on the arena boundary (radius 3.5 cm).
 
 ### Attraction index
 
