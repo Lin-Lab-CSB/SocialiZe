@@ -21,7 +21,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from analysis_utils import windowed_attraction, select_disjoint_duration
 
 # ── Config ────────────────────────────────────────────────────────────────────
-DATA_PATH   = Path(__file__).resolve().parent.parent / "Data"
+REPO_ROOT = Path(__file__).resolve().parents[3]
+DATA_PATH = REPO_ROOT / "data" / "shoaling"
 OUTPUT_PATH = Path(__file__).resolve().parent.parent / "results.csv"
 
 np.random.seed(23) #remove randomness by the shuffling method
