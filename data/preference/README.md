@@ -40,7 +40,7 @@ The stimulus coordinate columns are left empty because the visual stimuli are pr
 - `fish`: video playback of freely swimming conspecifics.
 - `square`: video of squares moving at constant speeds serving as a non-social control.
 
-In both conditions, the visual stimulus is presented on one side of a U-shaped preference arena, while the opposite side serves as the control.
+In both conditions, the visual stimulus is presented on one side of a U-shaped preference arena, while a video of an empty tank is presented on the opposite side as a control.
 
 ## Preprocessing
 
