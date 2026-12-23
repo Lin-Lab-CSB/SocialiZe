@@ -33,7 +33,7 @@ Each CSV contains one row per frame (sampled at approximately 30 Hz), covering b
 | `fish_x`, `fish_y`       | standardized fish position (pixels)          |
 | `stimuli_x`, `stimuli_y` | stimulus position (unused in this assay)     |
 
-The stimulus coordinate columns are retained for compatibility with the SocialiZe output format and are left empty because the visual stimuli are presented at fixed screen locations.
+The stimulus coordinate columns are left empty because the visual stimuli are presented at fixed screen locations.
 
 ## Experimental conditions
 
