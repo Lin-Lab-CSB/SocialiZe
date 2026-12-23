@@ -44,10 +44,6 @@ In both conditions, the visual stimulus is presented on one side of a U-shaped p
 
 ## Preprocessing
 
-The recordings from the social preference assays are processed using tracking algorithms that extract the frame-wise positions of individual zebrafish throughout the habituation and stimulus presentation phases.
-
-The coordinates are spatially standardized to a common arena coordinate system of 1600 × 1200 pixels, corresponding to physical dimensions of 9 × 6 cm. The coordinate origin is located at the bottom-left corner of the standardized arena.
-
 To account for differences in stimulus presentation side, trajectories are horizontally mirrored as necessary to align the stimulus location across recordings. The `left` and `right` directories retain information about the original stimulus presentation side prior to spatial standardization.
 
 The files in this folder contain the standardized coordinates and are used as input to all downstream analyses. No additional mirroring is required.
